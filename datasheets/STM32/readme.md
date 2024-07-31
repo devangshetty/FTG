@@ -14,3 +14,5 @@
 - `um1724-stm32-nucleo64-boards-mb1136-stmicroelectronics.pdf`: User manual for the dev board
 - `stm32f446re.pdf`: Datasheet for the MCU
 - `rm0390-stm32f446xx-advanced-armbased-32bit-mcus-stmicroelectronics.pdf`: Reference manual for the MCU
+
+These files are copyright of ST Microelectronics, and are present here for convenience
