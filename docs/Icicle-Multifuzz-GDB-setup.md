@@ -52,7 +52,42 @@ After that, I initialized the Ghidra submodule required by MultiFuzz.
 ```bash
 git submodule update --init ghidra
 ```
+### Step 4: Build MultiFuzz
 
+With everything in place, I navigated to the MultiFuzz directory and built the project.
+
+```bash
+cargo build --release
+```
+
+### Step 5: Prepare the Target Firmware
+
+I created a directory inside the MultiFuzz folder to hold my firmware file and then moved the firmware binary into this new directory.
+
+```bash
+mkdir firmware
+cp /Users/devangshetty/Desktop/Uni/2024-sem2/MWS/PLC.elf ./firmware/
+```
+
+### Step 6: Run MultiFuzz
+
+Next, I ran the fuzzer on my target firmware. This step generated a `config.yml` file, which I later needed to tweak.
+
+```bash
+cargo run --release -- ./firmware
+```
+
+### Step 7: Integrate Icicle Emulator
+
+To integrate the Icicle emulator with MultiFuzz, I edited the `config.yml` file that was generated in the previous step.
+
+Here’s what I added:
+
+```yaml
+emulator:
+  type: icicle
+  path: /Users/devangshetty/icicle/icicle-emu/ 
+```
 
 ### Step 8: Troubleshooting GDB Compatibility Issues
 
