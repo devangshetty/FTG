@@ -77,44 +77,73 @@ Next, I ran the fuzzer on my target firmware. This step generated a `config.yml`
 cargo run --release -- ./firmware
 ```
 
-### Step 7: Integrate Icicle Emulator
 
-To integrate the Icicle emulator with MultiFuzz, I edited the `config.yml` file that was generated in the previous step.
-
-Here’s what I added:
-
-```yaml
-emulator:
-  type: icicle
-  path: /Users/devangshetty/icicle/icicle-emu/ 
-```
-
-### Step 8: Troubleshooting GDB Compatibility Issues
+### Step 7: Troubleshooting GDB Compatibility Issues
 
 #### Problem: GDB isn’t natively supported on Apple Silicon.
-**Solution:** At first, I tried to use GDB for debugging, but I quickly ran into issues because GDB doesn’t natively support Apple Silicon. To get around this, I switched to **LLDB**, which works perfectly on Apple Silicon.
+**Solution:** I encountered significant issues with GDB on Apple Silicon since it’s not natively supported. Instead of struggling with this, I downloaded the GNU Arm Embedded Toolchain, which includes `arm-none-eabi-gdb`. I extracted the tarball and used the GDB binary directly from the extracted `bin` directory, which worked well even on Apple Silicon.
 
-#### Problem: Issues with codesigning GDB on macOS.
-**Solution:** I found that codesigning GDB was really tricky and prone to errors. So instead of struggling with that, I moved to LLDB, which doesn’t need codesigning and integrates well with macOS.
-
-### Step 9: Use LLDB for Debugging
-
-Since LLDB is fully supported on Apple Silicon, I used it instead of GDB for debugging.
-
-#### 9.1 Start LLDB
-
-I started LLDB and attached it to the firmware binary directly.
+**How We Did It:**  
+- I downloaded the tarball for the GNU Arm Embedded Toolchain from ARM's website.
+- After extracting it, I navigated to the `bin` directory where the `arm-none-eabi-gdb` binary was located.
+- I ran `arm-none-eabi-gdb` directly from this directory, bypassing the system's PATH, which was trying to use the incompatible version.
 
 ```bash
-lldb ./firmware/PLC.elf
+./arm-none-eabi-gdb -ex 'target remote :1234' /Users/devangshetty/MultiFuzz/firmware/Firmata.elf
 ```
 
-#### 9.2 Connect LLDB to Icicle (if needed)
+**GDB should look like this:**
+<img width="1110" alt="Screenshot 2024-08-18 at 8 40 14 PM" src="https://github.cs.adelaide.edu.au/Mobile-And-Wireless-Systems-2024/FuzzTrapGamma/assets/4048/5a209608-7618-4a62-8808-293e9add418c">
 
-If Icicle supports remote debugging, I used the following commands to connect LLDB to Icicle:
+
+This approach allowed me to debug the firmware with MultiFuzz, even though the GDB was technically not fully compatible with Apple Silicon.
+
+~~### Step 8: Use LLDB for Debugging~~
+
+~~Since LLDB is fully supported on Apple Silicon, I used it instead of GDB for debugging.~~
+
+~~#### 8.1 Start LLDB~~
+
+~~I started LLDB and attached it to the firmware binary directly.~~
+
+~~```bash~~
+~~lldb ./firmware/PLC.elf~~
+~~```~~
+
+~~#### 8.2 Connect LLDB to Icicle (if needed)~~
+
+~~If Icicle supports remote debugging, I used the following commands to connect LLDB to Icicle:~~
+
+~~```bash~~
+~~lldb~~
+~~(lldb) target create ./firmware/PLC.elf~~
+~~(lldb) process connect connect://localhost:1234~~
+~~```~~
+
+### Step 8: Fuzzing with MultiFuzz and Analyzing Crashes
+
+Once everything was set up, I started fuzzing my firmware with MultiFuzz. The fuzzer began testing various inputs, and I could see the errors and crashes being logged in the `crashes` folder.
+<img width="1203" alt="Screenshot 2024-08-16 at 5 27 26 PM" src="https://github.cs.adelaide.edu.au/Mobile-And-Wireless-Systems-2024/FuzzTrapGamma/assets/4048/19649ff6-3cc1-47fb-8da8-54a5d7dbb36f">
+
+
+
+The crashes folder contains detailed information about each crash, including the input that caused it and a call stack.
+<img width="721" alt="Screenshot 2024-08-16 at 5 30 35 PM" src="https://github.cs.adelaide.edu.au/Mobile-And-Wireless-Systems-2024/FuzzTrapGamma/assets/4048/4b5b7600-3b22-44db-bd62-45ed924f256c">
+
+
+**Code Snippet to Replay Crashes:**
 
 ```bash
-lldb
-(lldb) target create ./firmware/PLC.elf
-(lldb) process connect connect://localhost:1234
+REPLAY=/Users/devangshetty/MultiFuzz/workdir/crashes/0x800876b_0x800876a_jump_null cargo run --release -- /Users/devangshetty/MultiFuzz/firmware
 ```
+
+This command allows you to replay the specific crash and gather more details.
+
+#### How to Analyze Crashes:
+- The crashes are stored in the `/Users/devangshetty/MultiFuzz/workdir/crashes` folder.
+- Each entry in the crashes folder is an input that triggered a crash.
+- You can replay a crash to get more details, including the call stack and the last few executed blocks.
+
+By replaying the crashes and analyzing the logs, I was able to identify and understand the bugs in the firmware. This process was crucial for improving the firmware’s robustness and security.
+
+
