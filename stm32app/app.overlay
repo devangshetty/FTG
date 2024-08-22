@@ -1,0 +1,92 @@
+/ {
+	pir_sensor: pir_sensor {
+		compatible = "pir_sensor";
+		/* define the GPIO pins here */
+		gpios = <&gpioh 0 GPIO_ACTIVE_HIGH>;
+	};
+};
+
+
+
+/*
+DMA:
+    DMA1:
+        channel 6: I2C1_TX      (C3S)
+        channel 7: I2C1_RX      (C3S)
+
+        UART2 overlaps with channel 6 and 7
+        channel 6: USART2_TX    (C2S)
+        channel 7: USART2_RX    (C2S)
+
+    DMA2:
+        channel 3: SPI1_RX      (C4S)
+        channel 4: SPI1_TX      (C4S)
+*/
+
+
+
+/*
+dma1: dma-controller@40020000 {
+    compatible = "st,stm32-dma-v2";
+    dma-requests = <7>;
+    status = "okay";
+};
+
+dma2: dma-controller@40020400 {
+    compatible = "st,stm32-dma-v2";
+    dma-requests = <7>;
+    status = "okay";
+};
+
+
+spi1 {
+    compatible = "st,stm32-spi";
+    dmas = <&dma2 3 4 ( STM32_DMA_MODE_NORMAL | STM32_DMA_PERIPH_TO_MEMORY | STM32_DMA_PERIPH_NO_INC | STM32_DMA_MEM_INC | STM32_DMA_PERIPH_8BITS | STM32_DMA_PRIORITY_HIGH ) >,
+           <&dma2 4 4 ( STM32_DMA_MODE_NORMAL | STM32_DMA_MEMORY_TO_PERIPH | STM32_DMA_PERIPH_NO_INC | STM32_DMA_MEM_INC | STM32_DMA_PERIPH_8BITS | STM32_DMA_PRIORITY_HIGH ) >;
+   dma-names = "rx", "tx";
+}
+
+
+i2c1 {
+    compatible = "st,stm32-i2c";
+    dmas = <&dma1 6 3 ( STM32_DMA_MODE_NORMAL | STM32_DMA_MEMORY_TO_PERIPH | STM32_DMA_PERIPH_NO_INC | STM32_DMA_MEM_INC | STM32_DMA_PERIPH_8BITS | STM32_DMA_PRIORITY_HIGH ) >,
+           <&dma1 7 3 ( STM32_DMA_MODE_NORMAL | STM32_DMA_PERIPH_TO_MEMORY | STM32_DMA_PERIPH_NO_INC | STM32_DMA_MEM_INC | STM32_DMA_PERIPH_8BITS | STM32_DMA_PRIORITY_HIGH ) >;
+   dma-names = "tx", "rx";
+}
+
+
+*/
+
+
+/*
+
+
+PA0     UART4_TX
+PA1     UART4_RX
+PA2     USART2_TX
+PA3     USART2_RX
+PA5                 SPI1_SCK
+
+PB2
+PB3                 SPI1_SCK
+
+PB6                             I2C1_SCL
+PB7                             I2C2_SDA
+
+PC14
+PC15
+
+PD0                 SPI2_NSS
+
+PE8
+PE10
+PE11
+PE12                SPI1_NSS
+PE13                SPI1_SCK
+PE14                SPI1_MISO
+PE15                SPI1_MOSI
+
+PH0
+PH1
+
+*/

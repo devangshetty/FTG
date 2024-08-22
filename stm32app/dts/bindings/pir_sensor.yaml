@@ -1,0 +1,10 @@
+description: GPIO pin receive interrupt from the PIR
+
+compatible: "pir_sensor"
+
+properties:
+  gpios:
+    type: phandle-array
+    required: true
+    description: |
+      The GPIO connected to the PIR Sensor.
