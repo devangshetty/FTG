@@ -68,15 +68,15 @@ This project uses the STM32L476g Discovery Board
 ### PIR sensor
 
 Connect:
-* + to 3V3
-* - to GND
+* '+' to 3V3
+* '-' to GND
 * D to PH0
 
 ### VL53l1X Laser ToF Distance Sensor
 
 Connect:
-* + to 3V
-* - to GND
+* '+' to 3V
+* '-' to GND
 * SDA to PB7
 * SCL to PB6
 * GPIO1 to PE8
