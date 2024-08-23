@@ -146,4 +146,30 @@ This command allows you to replay the specific crash and gather more details.
 
 By replaying the crashes and analyzing the logs, I was able to identify and understand the bugs in the firmware. This process was crucial for improving the firmware’s robustness and security.
 
+### Step 9: Setting Up Ghidra for Analysis
+
+**Ghidra Installation:**
+- I downloaded Ghidra from the official website and unzipped it to a directory.
+- Launched Ghidra and created a new project.
+- Imported the firmware file (`Firtmata.elf`) into Ghidra for analysis.
+
+**Analyzing the Firmware:**
+- I used Ghidra’s disassembly and decompiler tools to inspect the code, particularly focusing on the interrupt handlers.
+- Specific attention was given to the `HAL_TIM_IRQHandler` function which caused segmentation faults during fuzzing.
+
+<img width="895" alt="Screenshot 2024-08-23 at 6 00 48 PM" src="https://github.cs.adelaide.edu.au/Mobile-And-Wireless-Systems-2024/FuzzTrapGamma/assets/4048/7dc9ce3a-48e7-437a-be01-aee7de70d834">
+
+<img width="469" alt="Screenshot 2024-08-23 at 6 00 59 PM" src="https://github.cs.adelaide.edu.au/Mobile-And-Wireless-Systems-2024/FuzzTrapGamma/assets/4048/1fb35a6c-49b0-4e8a-bb3a-287c87e39180">
+
+
+**Auto Analysis Configuration:**
+- Configured the auto-analysis options to ensure all relevant processors and memory regions were included.
+
+<img width="1000" alt="Screenshot 2024-08-23 at 6 15 50 PM" src="https://github.cs.adelaide.edu.au/Mobile-And-Wireless-Systems-2024/FuzzTrapGamma/assets/4048/edebbaf9-ea4d-4874-a844-827e8069c793">
+
+
+**Troubleshooting with Ghidra:**
+- The errors in the firmware were analyzed by comparing the disassembled instructions with the source code and understanding the flow of execution.
+- The segmentation fault in `HAL_TIM_IRQHandler` was traced back to potential issues in how memory was accessed during the interrupt handling.
+
 
