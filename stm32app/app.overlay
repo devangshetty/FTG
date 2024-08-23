@@ -7,6 +7,20 @@
 };
 
 
+&i2c1 {
+	pinctrl-0 = <&i2c1_scl_pb6 &i2c1_sda_pb7>;
+	pinctrl-names = "default";
+	status = "okay";
+	clock-frequency = <I2C_BITRATE_FAST>;
+
+    vl53l1x@29 {
+		compatible = "st,vl53l1x";
+		reg = <0x29>;
+		xshut-gpios = <&gpiod 0 GPIO_ACTIVE_HIGH>;
+        int-gpios = <&gpioe 8 GPIO_ACTIVE_HIGH>;
+	};
+};
+
 
 /*
 DMA:
@@ -71,7 +85,7 @@ PB2
 PB3                 SPI1_SCK
 
 PB6                             I2C1_SCL
-PB7                             I2C2_SDA
+PB7                             I2C1_SDA
 
 PC14
 PC15

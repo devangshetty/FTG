@@ -1,21 +1,60 @@
 #include <ctype.h>
 #include <stdlib.h>
 
+#include <zephyr/device.h>
+#include <zephyr/drivers/sensor.h>
 #include <zephyr/kernel.h>
+#include <zephyr/sys/printk.h>
 
 #include <inttypes.h>
 
 #include "pir.h"
 
-void pir_cb() { printk("in pir_cb\n"); }
+const struct device *const distance_sensor = DEVICE_DT_GET_ONE(st_vl53l1x);
+struct sensor_value distance_sensor_value;
+
+
+void pir_cb() {
+    printk("in pir_cb\n");
+
+    int ret = sensor_sample_fetch(distance_sensor);
+    if (ret != 0) {
+        printk("sensor_sample_fetch failed ret %d\n", ret);
+    }
+
+    ret = sensor_channel_get(distance_sensor, SENSOR_CHAN_PROX, &distance_sensor_value);
+    if (ret != 0) {
+        printk("sensor_channel_get SENSOR_CHAN_PROX failed ret %d\n", ret);
+    }
+    printk("prox is %d\n", distance_sensor_value.val1);
+
+    ret = sensor_channel_get(distance_sensor, SENSOR_CHAN_DISTANCE, &distance_sensor_value);
+    if (ret != 0) {
+        printk("sensor_channel_get SENSOR_CHAN_DISTANCE failed ret %d\n", ret);
+    }
+    printk("distance is %.3fm\n", sensor_value_to_double(&distance_sensor_value));
+}
+
+
+int setup_distance_sensor(const struct device *dev) {
+    if (!device_is_ready(dev)) {
+        printk("Distance Sensor not ready\n");
+        return -1;
+    }
+    return 0;
+}
+
 
 int main() {
-  setup_pir(pir_cb);
+    setup_pir(pir_cb);
 
-  while (true) {
-    // printk("hi\n");
-  }
+    setup_distance_sensor(distance_sensor);
+
+    while (true) {
+        // k_sleep(K_MSEC(1000));
+    }
 }
+
 
 // #define DEFAULT_PASSWORD "fuzztrap"
 // #define MAX_PASSWORD_ATTEMPTS   3
