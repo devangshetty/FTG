@@ -40,6 +40,8 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 
+#define BUFFER_SIZE 10
+
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -50,6 +52,8 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
+
+uint8_t data[BUFFER_SIZE];
 
 /* USER CODE END PV */
 
@@ -64,6 +68,18 @@ void MX_USB_HOST_Process(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+
+void UART_TransmitWithBug(void)
+{
+    uint8_t data[BUFFER_SIZE];
+    for (int i = 0; i <= 2 * BUFFER_SIZE; i++) 
+    {
+        data[i] = 'A' + i;
+    }
+    
+    HAL_UART_Transmit(&huart2, data, BUFFER_SIZE, HAL_MAX_DELAY);
+}
+
 
 /* USER CODE END 0 */
 
@@ -102,7 +118,7 @@ int main(void)
   MX_I2C1_Init();
   MX_I2C2_Init();
   MX_LCD_Init();
-  MX_QUADSPI_Init();
+  // MX_QUADSPI_Init();
   MX_SAI1_Init();
   MX_SPI2_Init();
   MX_USART2_UART_Init();
