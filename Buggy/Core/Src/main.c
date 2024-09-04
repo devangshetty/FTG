@@ -69,13 +69,23 @@ void MX_USB_HOST_Process(void);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 
+// void UART_TransmitWithBug(void)
+// {
+//     uint8_t data[BUFFER_SIZE];
+//     for (int i = 0; i <= 2 * BUFFER_SIZE; i++) 
+//     {
+//         data[i] = 'A' + i;
+//     }
+    
+//     HAL_UART_Transmit(&huart2, data, BUFFER_SIZE, HAL_MAX_DELAY);
+// }
+
 void UART_TransmitWithBug(void)
 {
-    uint8_t data[BUFFER_SIZE];
-    for (int i = 0; i <= 2 * BUFFER_SIZE; i++) 
-    {
-        data[i] = 'A' + i;
-    }
+    // uint8_t data[BUFFER_SIZE];
+    uint8_t rec_data[2];
+    HAL_UART_Receive(&huart2,rec_data,2,HAL_MAX_DELAY);
+    data[rec_data[0]]=data[rec_data[1]];
     
     HAL_UART_Transmit(&huart2, data, BUFFER_SIZE, HAL_MAX_DELAY);
 }
@@ -115,14 +125,14 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
-  MX_I2C1_Init();
-  MX_I2C2_Init();
-  MX_LCD_Init();
+  // MX_I2C1_Init();
+  // MX_I2C2_Init();
+  // MX_LCD_Init();
   // MX_QUADSPI_Init();
-  MX_SAI1_Init();
-  MX_SPI2_Init();
+  // MX_SAI1_Init();
+  // MX_SPI2_Init();
   MX_USART2_UART_Init();
-  MX_USB_HOST_Init();
+  // MX_USB_HOST_Init();
   /* USER CODE BEGIN 2 */
 
   /* USER CODE END 2 */
@@ -132,7 +142,8 @@ int main(void)
   while (1)
   {
     /* USER CODE END WHILE */
-    MX_USB_HOST_Process();
+    // MX_USB_HOST_Process();
+    UART_TransmitWithBug();
 
     /* USER CODE BEGIN 3 */
   }
