@@ -1,0 +1,51 @@
+#include <esp_log.h>
+#include <esp_system.h>
+#include <nvs_flash.h>
+#include <string.h>
+#include <sys/param.h>
+
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+#include "wifi.h"
+#include "camera.h"
+#include "filesystem.c"
+
+static const char *TAG = "main";
+
+
+void app_main(void) {
+  
+  /* Initialize NVS */
+  esp_err_t ret = nvs_flash_init();
+  if (ret == ESP_ERR_NVS_NO_FREE_PAGES ||
+      ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+    ESP_ERROR_CHECK(nvs_flash_erase());
+    ret = nvs_flash_init();
+  }
+  ESP_ERROR_CHECK(ret);
+
+  /* Initialise the WiFI */
+  ESP_LOGI(TAG, "Initializing WiFi");
+  wifi_init();
+
+
+  /* Start the WiFi */
+  ESP_LOGI(TAG, "Starting WiFi");
+  wifi_start();
+
+
+  /* Initialise the camera */
+  ESP_LOGI(TAG, "Initializing Camera");
+  camera_init();
+
+  /* Initialize the filesystem */
+  ESP_ERROR_CHECK(filesystem_mount());
+
+  while (true) {
+    camera_capture();
+    vTaskDelay(60000 / portTICK_PERIOD_MS);
+  }
+
+
+}
