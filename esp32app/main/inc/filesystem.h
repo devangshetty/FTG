@@ -32,4 +32,4 @@ esp_err_t write_file(const char *filename, const uint8_t *data, size_t length);
  * @param length The number of bytes read
  * @return ESP_OK if the file read successfully, ESP_FAIL if there was an error
  */
-esp_err_t read_file(const char *filename, const uint8_t *data, size_t *length);
+esp_err_t read_file(const char *filename, uint8_t *data, size_t *length);

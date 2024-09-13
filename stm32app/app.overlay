@@ -4,6 +4,18 @@
 		/* define the GPIO pins here */
 		gpios = <&gpioh 0 GPIO_ACTIVE_HIGH>;
 	};
+
+    aliases {
+        esp32-signal = &esp_signal;
+    };
+
+
+    leds {
+        compatible = "gpio-leds";
+        esp_signal: esp_signal {
+            gpios = <&gpioa 1 GPIO_ACTIVE_HIGH>;
+        };
+     };
 };
 
 

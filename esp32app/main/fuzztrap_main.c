@@ -9,7 +9,8 @@
 
 #include "wifi.h"
 #include "camera.h"
-#include "filesystem.c"
+#include "filesystem.h"
+#include "gpio.h"
 
 static const char *TAG = "main";
 
@@ -42,8 +43,12 @@ void app_main(void) {
   /* Initialize the filesystem */
   ESP_ERROR_CHECK(filesystem_mount());
 
+  /* Initialize the GPIO */
+  ESP_LOGI(TAG, "Initializing GPIO");
+  gpio_init();
+
   while (true) {
-    camera_capture();
+    //camera_capture();
     vTaskDelay(60000 / portTICK_PERIOD_MS);
   }
 

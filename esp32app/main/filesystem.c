@@ -30,7 +30,7 @@ esp_err_t filesystem_mount() {
                       &mount_config, &s_wl_handle );
 
   if (ret != ESP_OK) {
-    ESP_LOGE(TAG, "Failed to mount FATFS (%s)", esp_err_to_name(err));
+    ESP_LOGE(TAG, "Failed to mount FATFS (%s)", esp_err_to_name(ret));
     return ESP_FAIL;
   }
 
@@ -41,23 +41,24 @@ esp_err_t filesystem_mount() {
 
 
 static esp_err_t get_filename_with_mount(const char *filename, char *name_buf, size_t buf_length) {
-  char *ptr = stpncpy(name_buf, FS_MOUNT_POINT, sizeof(buf_length));
+  char *ptr = stpncpy(name_buf, FS_MOUNT_POINT, buf_length);
   if ((ptr - name_buf) >= buf_length-1) {
     ESP_LOGE(TAG, "Mount Point too long: %s", FS_MOUNT_POINT);
     /* The mount point is too long */
     return ESP_FAIL;
   }
+
   *ptr = '/';
   ptr += 1;
 
-  char *ptr = stpncpy(ptr, filename,
+  char *ptr2 = stpncpy(ptr, filename,
                       strnlen(filename, 64 - strnlen(FS_MOUNT_POINT, buf_length)));
-  if ((ptr - name_buf) >= 64) {
+  if ((ptr2 - name_buf) >= 64) {
     ESP_LOGE(TAG, "Filename too long: %s", filename);
     return ESP_FAIL;
   };
 
-  *ptr = '\0'; /* NULL terminate just in case */
+  *ptr2 = '\0'; /* NULL terminate just in case */
   return ESP_OK;
 }
 
@@ -70,11 +71,17 @@ esp_err_t write_file(const char *filename, const uint8_t *data, size_t length) {
   char filepath[64];
   esp_err_t ret = get_filename_with_mount(filename, filepath, 64);
   if (ret != ESP_OK) return ret;
+
+  ESP_LOGI(TAG, "using filepath: %s", filepath);
   
   FILE *f = fopen(filepath, "w");
+  if (f == NULL) return ESP_ERR_INVALID_STATE;
+
+  ESP_LOGI(TAG, "writing: %zu bytes", length);
+
   size_t bytes_written = fwrite(data, 1, length,  f );
   if (bytes_written != length) {
-    LOGE(TAG, "Could not write file: %s", filepath);
+    ESP_LOGE(TAG, "Could not write file: %s", filepath);
     fclose(f);
     return ESP_FAIL;
   }
@@ -86,7 +93,7 @@ esp_err_t write_file(const char *filename, const uint8_t *data, size_t length) {
 
 
 
-esp_err_t read_file(const char *filename, const uint8_t *data, size_t *length) {
+esp_err_t read_file(const char *filename, uint8_t *data, size_t *length) {
   ESP_LOGI(TAG, "Opening file: %s", filename);
 
   char filepath[64];
@@ -102,7 +109,7 @@ esp_err_t read_file(const char *filename, const uint8_t *data, size_t *length) {
     return ESP_FAIL;
   }
 
-  FILE *f = fopen(name_buf, "r");
+  FILE *f = fopen(filepath, "r");
   int bytes_read = fread(data, 1, stat_info.st_size, f);
   if (bytes_read != stat_info.st_size) {
     ESP_LOGE(TAG, "Could not read file: %s", filepath);
