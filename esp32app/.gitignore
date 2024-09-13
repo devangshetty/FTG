@@ -1,0 +1,5 @@
+managed_components/*
+outfat.bin
+dependencies.lock
+sdkconfig.old
+NO NAME
