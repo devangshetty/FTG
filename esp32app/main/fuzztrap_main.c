@@ -11,30 +11,86 @@
 #include "camera.h"
 #include "filesystem.h"
 #include "gpio.h"
+#include "esp_http_server.h"
 
 static const char *TAG = "main";
 
+/* HTTP GET handler to return a simple Hello World */
+esp_err_t hello_get_handler(httpd_req_t *req)
+{
+    const char* resp_str = "Hello World!";
+    httpd_resp_send(req, resp_str, strlen(resp_str));
+    return ESP_OK;
+}
+
+/* HTTP GET handler for capturing and returning a camera image */
+esp_err_t capture_get_handler(httpd_req_t *req)
+{
+    ESP_LOGI(TAG, "Capturing image");
+    
+    camera_fb_t *pic = esp_camera_fb_get();  // Capture the image
+    if (!pic) {
+        ESP_LOGE(TAG, "Camera capture failed");
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
+
+    // Send the image back in the HTTP response
+    httpd_resp_set_type(req, "image/jpeg");
+    httpd_resp_set_hdr(req, "Content-Disposition", "inline; filename=capture.jpg");
+    httpd_resp_send(req, (const char *)pic->buf, pic->len);
+
+    // Return the frame buffer back 
+    esp_camera_fb_return(pic);
+    return ESP_OK;
+}
+
+/* URI handler for Hello World */
+httpd_uri_t hello = {
+    .uri      = "/hello",
+    .method   = HTTP_GET,
+    .handler  = hello_get_handler,
+    .user_ctx = NULL
+};
+
+/* URI handler for capturing an image */
+httpd_uri_t capture = {
+    .uri      = "/capture",
+    .method   = HTTP_GET,
+    .handler  = capture_get_handler,
+    .user_ctx = NULL
+};
+
+
+httpd_handle_t start_webserver(void)
+{
+    httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+    httpd_handle_t server = NULL;
+
+    if (httpd_start(&server, &config) == ESP_OK) {
+        httpd_register_uri_handler(server, &hello);
+        httpd_register_uri_handler(server, &capture);  // Register the capture URI
+    }
+    return server;
+}
 
 void app_main(void) {
   
   /* Initialize NVS */
   esp_err_t ret = nvs_flash_init();
-  if (ret == ESP_ERR_NVS_NO_FREE_PAGES ||
-      ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+  if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
     ESP_ERROR_CHECK(nvs_flash_erase());
     ret = nvs_flash_init();
   }
   ESP_ERROR_CHECK(ret);
 
-  /* Initialise the WiFI */
+  /* Initialise the WiFi */
   ESP_LOGI(TAG, "Initializing WiFi");
   wifi_init();
-
 
   /* Start the WiFi */
   ESP_LOGI(TAG, "Starting WiFi");
   wifi_start();
-
 
   /* Initialise the camera */
   ESP_LOGI(TAG, "Initializing Camera");
@@ -47,10 +103,11 @@ void app_main(void) {
   ESP_LOGI(TAG, "Initializing GPIO");
   gpio_init();
 
+  /* Start the HTTP server */
+  ESP_LOGI(TAG, "Starting HTTP Server");
+  start_webserver();
+
   while (true) {
-    //camera_capture();
     vTaskDelay(60000 / portTICK_PERIOD_MS);
   }
-
-
 }
