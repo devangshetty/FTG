@@ -15,11 +15,53 @@
 
 static const char *TAG = "main";
 
-/* HTTP GET handler to return a simple Hello World */
-esp_err_t hello_get_handler(httpd_req_t *req)
+/* HTML content to be served */
+static const char *HTML_PAGE =
+"<!DOCTYPE html>"
+"<html lang=\"en\">"
+"<head>"
+"    <meta charset=\"UTF-8\">"
+"    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
+"    <title>FuzzTrapGamma - Camera Control</title>"
+"    <style>"
+"        body { font-family: Arial, sans-serif; background-color: #f4f4f4; text-align: center; margin: 0; padding: 0; }"
+"        header { background-color: #333; color: #fff; padding: 20px 0; margin-bottom: 30px; }"
+"        h1 { margin: 0; font-size: 2.5em; }"
+"        .container { max-width: 800px; margin: 0 auto; }"
+"        img { width: 100%; height: auto; margin: 20px 0; }"
+"        .buttons { margin: 20px 0; }"
+"        .btn { padding: 10px 20px; margin: 5px; font-size: 16px; color: #fff; background-color: #007BFF; border: none; border-radius: 5px; cursor: pointer; }"
+"        .btn:hover { background-color: #0056b3; }"
+"        footer { background-color: #333; color: #fff; padding: 10px 0; position: fixed; width: 100%; bottom: 0; }"
+"    </style>"
+"</head>"
+"<body>"
+"    <header><h1>FuzzTrapGamma - Camera Control</h1></header>"
+"    <div class=\"container\">"
+"        <h2>Live Camera Feed</h2>"
+"        <img src=\"/camera.jpg\" alt=\"Camera Image\" id=\"cameraImage\">"
+"        <div class=\"buttons\">"
+"            <button class=\"btn\" onclick=\"refreshImage()\">Refresh Image</button>"
+"            <button class=\"btn\" onclick=\"toggleCamera()\">Toggle Camera</button>"
+"        </div>"
+"    </div>"
+"    <footer><p>&copy; 2024 FuzzTrapGamma</p></footer>"
+"    <script>"
+"        function refreshImage() {"
+"            document.getElementById(\"cameraImage\").src = \"/camera.jpg?t=\" + new Date().getTime();"
+"        }"
+"        function toggleCamera() {"
+"            alert('Camera toggled!');"
+"        }"
+"    </script>"
+"</body>"
+"</html>";
+
+/* HTTP GET handler for the HTML page */
+esp_err_t html_get_handler(httpd_req_t *req)
 {
-    const char* resp_str = "Hello World!";
-    httpd_resp_send(req, resp_str, strlen(resp_str));
+    httpd_resp_set_type(req, "text/html");
+    httpd_resp_send(req, HTML_PAGE, strlen(HTML_PAGE));
     return ESP_OK;
 }
 
@@ -45,22 +87,21 @@ esp_err_t capture_get_handler(httpd_req_t *req)
     return ESP_OK;
 }
 
-/* URI handler for Hello World */
-httpd_uri_t hello = {
-    .uri      = "/hello",
+/* URI handler for the HTML page */
+httpd_uri_t html = {
+    .uri      = "/",
     .method   = HTTP_GET,
-    .handler  = hello_get_handler,
+    .handler  = html_get_handler,
     .user_ctx = NULL
 };
 
 /* URI handler for capturing an image */
 httpd_uri_t capture = {
-    .uri      = "/capture",
+    .uri      = "/camera.jpg",
     .method   = HTTP_GET,
     .handler  = capture_get_handler,
     .user_ctx = NULL
 };
-
 
 httpd_handle_t start_webserver(void)
 {
@@ -68,8 +109,8 @@ httpd_handle_t start_webserver(void)
     httpd_handle_t server = NULL;
 
     if (httpd_start(&server, &config) == ESP_OK) {
-        httpd_register_uri_handler(server, &hello);
-        httpd_register_uri_handler(server, &capture);  // Register the capture URI
+        httpd_register_uri_handler(server, &html);   // Register the HTML handler
+        httpd_register_uri_handler(server, &capture);  // Register the capture URI handler
     }
     return server;
 }
