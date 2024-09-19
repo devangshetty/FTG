@@ -1,9 +1,14 @@
+#ifndef _FUZZTRAP_FILESYSTEM
+#define _FUZZTRAP_FILESYSTEM
+
 #include "esp_system.h"
 
 #define FS_MOUNT_POINT  "/spiflash"
 
 /**
- * Mount the filesystem
+ * Mount the filesystem. This must be done once before any operations on the file
+ * system can occur.
+ * 
  * @return ESP_OK if the filesystem mounted, or ESP_FAIL if there was an error
  */
 esp_err_t filesystem_mount();
@@ -33,3 +38,5 @@ esp_err_t write_file(const char *filename, const uint8_t *data, size_t length);
  * @return ESP_OK if the file read successfully, ESP_FAIL if there was an error
  */
 esp_err_t read_file(const char *filename, uint8_t *data, size_t *length);
+
+#endif
