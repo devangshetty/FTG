@@ -52,7 +52,7 @@ static void gpio_task(void *arg) {
           int64_t time = esp_timer_get_time();
           ESP_LOGI(TAG, "Trigger at %" PRIi64 "", time);
           if (time - gpio_last_event_time > 1000000){
-            camera_capture();
+            camera_capture(NULL, 0);
             gpio_last_event_time = time;
           }
           break;
