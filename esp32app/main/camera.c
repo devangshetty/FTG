@@ -4,6 +4,9 @@
 #include "freertos/task.h"
 
 #include "esp_camera.h"
+
+#include <strings.h>
+
 #include "filesystem.h"
 
 
@@ -79,7 +82,7 @@ esp_err_t camera_init() {
 }
 
 
-esp_err_t camera_capture() {
+esp_err_t camera_capture(const char *captured_filename, size_t filename_length) {
   ESP_LOGI(TAG, "Capturing Image");
   camera_fb_t *picture = esp_camera_fb_get();
 
@@ -94,6 +97,10 @@ esp_err_t camera_capture() {
   // error checking here
   write_file("capture.jpg", picture->buf, picture->len);
 
+  if (captured_filename != NULL && filename_length > 0) {
+    strncpy(captured_filename, "capture.jpg", filename_length);
+  }
+  
   /* ensure the framebuffer is returned to the driver */
   esp_camera_fb_return(picture);
 
