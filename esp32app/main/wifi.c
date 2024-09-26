@@ -89,18 +89,12 @@ void wifi_init() {
 }
 
 
-/**
- * Start the WiFi Access Point
- */
 void wifi_start() {
   ESP_ERROR_CHECK( esp_wifi_start() );
   ESP_LOGI(TAG, "Started WiFi Access Point");
 }
 
 
-/**
- * Stop the WiFi Access Point
- */
 void wifi_stop() {
   ESP_ERROR_CHECK(esp_wifi_stop());
   ESP_LOGI(TAG, "Stopped WiFi Access Point");

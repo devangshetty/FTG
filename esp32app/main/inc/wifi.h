@@ -1,3 +1,14 @@
+/**
+ * @file wifi.h
+ * 
+ * Control the WiFi of the board. It sets up a software Access Point which can
+ * be used to connect to the board. The WiFi needs to be initialised before it
+ * can be started. Currently there is no way to change the access point name or
+ * the password.
+ * 
+ * TODO: add functions to change access point name and password
+ */
+
 #ifndef _FUZZTRAP_WIFI
 #define _FUZZTRAP_WIFI
 
@@ -32,4 +43,4 @@ void wifi_start();
  */
 void wifi_init();
 
-#endif _FUZZTRAP_WIFI
+#endif
