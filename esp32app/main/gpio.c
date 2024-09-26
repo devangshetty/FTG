@@ -13,7 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char *TAG = "main";
+static const char *TAG = "GPIO";
 
 #define GPIO_INPUT_IO_0 33
 #define GPIO_INPUT_PIN_SEL  ((1ULL << GPIO_INPUT_IO_0) )

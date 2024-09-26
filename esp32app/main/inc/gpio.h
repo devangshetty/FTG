@@ -1,5 +1,5 @@
 #ifndef _FUZZTRAP_GPIO
-#ifndef _FUZZTRAP_GPIO
+#define _FUZZTRAP_GPIO
 
 #include "esp_system.h"
 
