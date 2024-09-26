@@ -71,6 +71,9 @@ static camera_config_t camera_config = {
 };
 
 
+static bool camera_has_initialised = false;
+
+
 esp_err_t camera_init() {
   // initialize the camera
   esp_err_t err = esp_camera_init(&camera_config);
@@ -79,11 +82,22 @@ esp_err_t camera_init() {
     return err;
   }
 
+  camera_has_initialised = true;
+
   return ESP_OK;
 }
 
 
 esp_err_t camera_capture(char *captured_filename, size_t filename_length, size_t *picture_size) {
+  
+  /* check to ensure the camera has been initialised */
+  if (!camera_has_initialised) {
+    LOG_W(TAG, "Attempted to use camera before it was initialised");
+    return ESP_FAIL;
+  }
+
+  
+  
   ESP_LOGI(TAG, "Capturing Image");
   camera_fb_t *picture = esp_camera_fb_get();
 
