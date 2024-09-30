@@ -120,24 +120,20 @@ esp_err_t index_get_handler(httpd_req_t *req)
 }
 
 /* HTTP GET handler for capturing and returning a camera image */
-esp_err_t capture_get_handler(httpd_req_t *req)
-{
+esp_err_t capture_get_handler(httpd_req_t *req) {
     ESP_LOGI(TAG, "Capturing image");
-    
-    camera_fb_t *pic = esp_camera_fb_get();  // Capture the image
-    if (!pic) {
-        ESP_LOGE(TAG, "Camera capture failed");
+
+    // Use the camera_capture function instead of direct access
+    esp_err_t ret = camera_capture();
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to capture image");
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
 
-    // Send the image back in the HTTP response
-    httpd_resp_set_type(req, "image/jpeg");
-    httpd_resp_set_hdr(req, "Content-Disposition", "inline; filename=capture.jpg");
-    httpd_resp_send(req, (const char *)pic->buf, pic->len);
-
-    // Return the frame buffer back
-    esp_camera_fb_return(pic);
+    // Respond with success if the image was captured and stored successfully
+    const char* resp_str = "Image captured and stored successfully!";
+    httpd_resp_send(req, resp_str, strlen(resp_str));
     return ESP_OK;
 }
 
