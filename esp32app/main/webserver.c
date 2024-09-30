@@ -185,37 +185,64 @@ esp_err_t capture_get_handler(httpd_req_t *req) {
     return ESP_OK;
 }
 
-/* HTTP POST handler to set WiFi times */
-esp_err_t set_wifi_time_post_handler(httpd_req_t *req)
-{
-    char buf[100];
-    int ret = httpd_req_recv(req, buf, sizeof(buf));
-    if (ret <= 0) return ESP_FAIL;
+/* WiFi Time Set POST handler */
+esp_err_t wifi_time_set_post_handler(httpd_req_t *req) {
+    char content[100];
+    int ret = httpd_req_recv(req, content, req->content_len);
+    if (ret <= 0) {
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
 
-    struct tm wifi_time = {0};
-    strptime(buf, "%H:%M", &wifi_time);
-    rtc_set_wifi_on_time(&wifi_time);
+    // Extract the WiFi on and off times from the JSON content
+    cJSON *root = cJSON_Parse(content);
+    const char *wifi_on_str = cJSON_GetObjectItem(root, "wifi_on")->valuestring;
+    const char *wifi_off_str = cJSON_GetObjectItem(root, "wifi_off")->valuestring;
 
-    const char *resp_str = "WiFi time set!";
-    httpd_resp_send(req, resp_str, strlen(resp_str));
+    // Convert to struct tm and call rtc_set_wifi_on_time and rtc_set_wifi_off_time
+    struct tm wifi_on_time = {0};
+    struct tm wifi_off_time = {0};
+    strptime(wifi_on_str, "%H:%M", &wifi_on_time);
+    strptime(wifi_off_str, "%H:%M", &wifi_off_time);
+
+    rtc_set_wifi_on_time(&wifi_on_time);
+    rtc_set_wifi_off_time(&wifi_off_time);
+
+    cJSON_Delete(root);
+
+    httpd_resp_sendstr(req, "WiFi times set successfully");
     return ESP_OK;
 }
 
-/* HTTP POST handler to set Armed times */
-esp_err_t set_armed_time_post_handler(httpd_req_t *req)
-{
-    char buf[100];
-    int ret = httpd_req_recv(req, buf, sizeof(buf));
-    if (ret <= 0) return ESP_FAIL;
+/* Armed Time Set POST handler */
+esp_err_t armed_time_set_post_handler(httpd_req_t *req) {
+    char content[100];
+    int ret = httpd_req_recv(req, content, req->content_len);
+    if (ret <= 0) {
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
 
-    struct tm armed_time = {0};
-    strptime(buf, "%H:%M", &armed_time);
-    rtc_set_armed_on_time(&armed_time);
+    // Extract the Armed on and off times from the JSON content
+    cJSON *root = cJSON_Parse(content);
+    const char *armed_on_str = cJSON_GetObjectItem(root, "armed_on")->valuestring;
+    const char *armed_off_str = cJSON_GetObjectItem(root, "armed_off")->valuestring;
 
-    const char *resp_str = "Armed time set!";
-    httpd_resp_send(req, resp_str, strlen(resp_str));
+    // Convert to struct tm and call rtc_set_armed_on_time and rtc_set_armed_off_time
+    struct tm armed_on_time = {0};
+    struct tm armed_off_time = {0};
+    strptime(armed_on_str, "%H:%M", &armed_on_time);
+    strptime(armed_off_str, "%H:%M", &armed_off_time);
+
+    rtc_set_armed_on_time(&armed_on_time);
+    rtc_set_armed_off_time(&armed_off_time);
+
+    cJSON_Delete(root);
+
+    httpd_resp_sendstr(req, "Armed times set successfully");
     return ESP_OK;
 }
+
 
 /* URI handler for serving the HTML page */
 httpd_uri_t index = {
