@@ -137,6 +137,38 @@ esp_err_t capture_get_handler(httpd_req_t *req) {
     return ESP_OK;
 }
 
+/* HTTP POST handler to set WiFi times */
+esp_err_t set_wifi_time_post_handler(httpd_req_t *req)
+{
+    char buf[100];
+    int ret = httpd_req_recv(req, buf, sizeof(buf));
+    if (ret <= 0) return ESP_FAIL;
+
+    struct tm wifi_time = {0};
+    strptime(buf, "%H:%M", &wifi_time);
+    rtc_set_wifi_on_time(&wifi_time);
+
+    const char *resp_str = "WiFi time set!";
+    httpd_resp_send(req, resp_str, strlen(resp_str));
+    return ESP_OK;
+}
+
+/* HTTP POST handler to set Armed times */
+esp_err_t set_armed_time_post_handler(httpd_req_t *req)
+{
+    char buf[100];
+    int ret = httpd_req_recv(req, buf, sizeof(buf));
+    if (ret <= 0) return ESP_FAIL;
+
+    struct tm armed_time = {0};
+    strptime(buf, "%H:%M", &armed_time);
+    rtc_set_armed_on_time(&armed_time);
+
+    const char *resp_str = "Armed time set!";
+    httpd_resp_send(req, resp_str, strlen(resp_str));
+    return ESP_OK;
+}
+
 /* URI handler for serving the HTML page */
 httpd_uri_t index = {
     .uri      = "/",
@@ -153,6 +185,22 @@ httpd_uri_t capture = {
     .user_ctx = NULL
 };
 
+/* URI handler for setting WiFi time */
+httpd_uri_t wifi_time_set = {
+    .uri      = "/wifi-time-set",
+    .method   = HTTP_POST,
+    .handler  = set_wifi_time_post_handler,
+    .user_ctx = NULL
+};
+
+/* URI handler for setting Armed time */
+httpd_uri_t armed_time_set = {
+    .uri      = "/armed-time-set",
+    .method   = HTTP_POST,
+    .handler  = set_armed_time_post_handler,
+    .user_ctx = NULL
+};
+
 /**
  * Initializes the webserver, setting up the HTTP URI handlers.
  */
@@ -163,26 +211,45 @@ void webserver_init(void) {
     if (httpd_start(&server, &config) == ESP_OK) {
         httpd_register_uri_handler(server, &index);  // Register the root path
         httpd_register_uri_handler(server, &capture);
+        httpd_register_uri_handler(server, &wifi_time_set);
+        httpd_register_uri_handler(server, &armed_time_set);
     }
 }
 
-/**
- * Starts the webserver.
- */
-void webserver_start(void) {
-    if (server == NULL) {
-        webserver_init();
-    }
-    ESP_LOGI(TAG, "Webserver started");
-}
+void app_main(void) {
+  
+  /* Initialize NVS */
+  esp_err_t ret = nvs_flash_init();
+  if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+    ESP_ERROR_CHECK(nvs_flash_erase());
+    ret = nvs_flash_init();
+  }
+  ESP_ERROR_CHECK(ret);
 
-/**
- * Stops the webserver.
- */
-void webserver_stop(void) {
-    if (server) {
-        httpd_stop(server);
-        server = NULL;
-    }
-    ESP_LOGI(TAG, "Webserver stopped");
+  /* Initialise the WiFi */
+  ESP_LOGI(TAG, "Initializing WiFi");
+  wifi_init();
+
+  /* Start the WiFi */
+  ESP_LOGI(TAG, "Starting WiFi");
+  wifi_start();
+
+  /* Initialise the camera */
+  ESP_LOGI(TAG, "Initializing Camera");
+  camera_init();
+
+  /* Initialize the filesystem */
+  ESP_ERROR_CHECK(filesystem_mount());
+
+  /* Initialize the GPIO */
+  ESP_LOGI(TAG, "Initializing GPIO");
+  gpio_init();
+
+  /* Start the HTTP server */
+  ESP_LOGI(TAG, "Starting HTTP Server");
+  start_webserver();
+
+  while (true) {
+    vTaskDelay(60000 / portTICK_PERIOD_MS);
+  }
 }
