@@ -102,6 +102,18 @@ static const char* index_html = "<!DOCTYPE html>"
 "            border-radius: 5px;"
 "            border: 1px solid #ccc;"
 "        }"
+"        .image-list {"
+"            margin-top: 20px;"
+"        }"
+"        .image-list a {"
+"            display: block;"
+"            margin-bottom: 10px;"
+"            color: #007BFF;"
+"            text-decoration: none;"
+"        }"
+"        .image-list a:hover {"
+"            text-decoration: underline;"
+"        }"
 "        @media (max-width: 600px) {"
 "            h1 { font-size: 2rem; }"
 "            .container { padding: 15px; }"
@@ -134,6 +146,10 @@ static const char* index_html = "<!DOCTYPE html>"
 "            <input type=\"time\" id=\"armed-off\" />"
 "            <button class=\"btn btn-secondary\" onclick=\"setArmedTimes()\">Set Armed Times</button>"
 "        </div>"
+"        <div class=\"image-list\">"
+"            <h3>Saved Images</h3>"
+"            <div id=\"imagesList\"></div>"
+"        </div>"
 "    </div>"
 "    <footer>&copy; 2024 FuzzTrapGamma</footer>"
 "    <script>"
@@ -161,9 +177,27 @@ static const char* index_html = "<!DOCTYPE html>"
 "                body: JSON.stringify({ armed_on: armedOn, armed_off: armedOff })"
 "            }).then(response => response.text()).then(data => alert(data));"
 "        }"
+"        function loadImages() {"
+"            fetch('/list-images')"
+"                .then(response => response.json())"
+"                .then(data => {"
+"                    const imagesList = document.getElementById('imagesList');"
+"                    imagesList.innerHTML = '';"
+"                    data.forEach(image => {"
+"                        const link = document.createElement('a');"
+"                        link.href = `/images/${image}`;"
+"                        link.innerText = image;"
+"                        link.target = '_blank';"
+"                        imagesList.appendChild(link);"
+"                        imagesList.appendChild(document.createElement('br'));"
+"                    });"
+"                });"
+"        }"
+"        loadImages();"
 "    </script>"
 "</body>"
 "</html>";
+
 
 
 /* HTTP GET handler for serving the HTML page */
@@ -251,6 +285,64 @@ esp_err_t armed_time_set_post_handler(httpd_req_t *req) {
     return ESP_OK;
 }
 
+/* HTTP GET handler for listing images from the filesystem */
+esp_err_t list_images_handler(httpd_req_t *req) {
+    ESP_LOGI(TAG, "Listing images");
+
+    fs_itr_t itr;
+    fs_file_info_t file_info;
+    esp_err_t res = filesystem_get_iterator(&itr);
+
+    if (res != ESP_OK) {
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
+
+    cJSON *image_list = cJSON_CreateArray();
+
+    while (filesystem_next_file(&itr, &file_info) == ESP_OK) {
+        cJSON_AddItemToArray(image_list, cJSON_CreateString(file_info.name));
+    }
+
+    char *json_response = cJSON_Print(image_list);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, json_response, strlen(json_response));
+
+    cJSON_Delete(image_list);
+    free(json_response);
+
+    return ESP_OK;
+}
+
+/* HTTP GET handler for serving an image */
+esp_err_t serve_image_handler(httpd_req_t *req) {
+    char filepath[100];
+    snprintf(filepath, sizeof(filepath), "/sdcard/%s", req->uri + 8);  // "/images/filename.jpg"
+
+    size_t file_size;
+    FILE *f = filesystem_open_to_read(filepath, &file_size);
+    if (!f) {
+        ESP_LOGE(TAG, "Failed to open image file: %s", filepath);
+        httpd_resp_send_404(req);
+        return ESP_FAIL;
+    }
+
+    httpd_resp_set_type(req, "image/jpeg");
+
+    uint8_t *buffer = malloc(file_size);
+    if (buffer) {
+        filesystem_read(f, buffer, file_size);
+        httpd_resp_send(req, (const char *)buffer, file_size);
+        free(buffer);
+    } else {
+        httpd_resp_send_500(req);
+        filesystem_close(f);
+        return ESP_FAIL;
+    }
+
+    filesystem_close(f);
+    return ESP_OK;
+}
 
 /* URI handler for serving the HTML page */
 httpd_uri_t index_page = {
@@ -284,6 +376,23 @@ httpd_uri_t armed_time_set = {
     .user_ctx = NULL
 };
 
+/* URI handler for serving a specific image */
+httpd_uri_t serve_image = {
+    .uri      = "/images/*",
+    .method   = HTTP_GET,
+    .handler  = serve_image_handler,
+    .user_ctx = NULL
+};
+
+/* URI handler for listing images */
+httpd_uri_t list_images = {
+    .uri      = "/list-images",
+    .method   = HTTP_GET,
+    .handler  = list_images_handler,
+    .user_ctx = NULL
+};
+
+
 /**
  * Initializes the webserver, setting up the HTTP URI handlers.
  */
@@ -294,6 +403,8 @@ void webserver_init(void) {
     if (httpd_start(&server, &config) == ESP_OK) {
         httpd_register_uri_handler(server, &index_page);  // Register the root path
         httpd_register_uri_handler(server, &capture);
+        httpd_register_uri_handler(server, &list_images);
+        httpd_register_uri_handler(server, &serve_image);
         httpd_register_uri_handler(server, &wifi_time_set);
         httpd_register_uri_handler(server, &armed_time_set);
     }
