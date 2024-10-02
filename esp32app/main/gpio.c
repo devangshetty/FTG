@@ -13,7 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char *TAG = "main";
+static const char *TAG = "GPIO";
 
 #define GPIO_INPUT_IO_0 33
 #define GPIO_INPUT_PIN_SEL  ((1ULL << GPIO_INPUT_IO_0) )
@@ -52,7 +52,7 @@ static void gpio_task(void *arg) {
           int64_t time = esp_timer_get_time();
           ESP_LOGI(TAG, "Trigger at %" PRIi64 "", time);
           if (time - gpio_last_event_time > 1000000){
-            camera_capture();
+            camera_capture(NULL, 0, NULL);
             gpio_last_event_time = time;
           }
           break;

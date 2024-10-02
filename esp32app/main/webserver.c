@@ -211,6 +211,7 @@ esp_err_t wifi_time_set_post_handler(httpd_req_t *req) {
     cJSON_Delete(root);
 
     httpd_resp_sendstr(req, "WiFi times set successfully");
+
     return ESP_OK;
 }
 
@@ -245,7 +246,7 @@ esp_err_t armed_time_set_post_handler(httpd_req_t *req) {
 
 
 /* URI handler for serving the HTML page */
-httpd_uri_t index = {
+httpd_uri_t index_page = {
     .uri      = "/",
     .method   = HTTP_GET,
     .handler  = index_get_handler,
@@ -284,7 +285,7 @@ void webserver_init(void) {
     ESP_LOGI(TAG, "Webserver initialized");
 
     if (httpd_start(&server, &config) == ESP_OK) {
-        httpd_register_uri_handler(server, &index);  // Register the root path
+        httpd_register_uri_handler(server, &index_page);  // Register the root path
         httpd_register_uri_handler(server, &capture);
         httpd_register_uri_handler(server, &wifi_time_set);
         httpd_register_uri_handler(server, &armed_time_set);

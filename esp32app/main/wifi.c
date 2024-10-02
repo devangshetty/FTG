@@ -11,21 +11,7 @@
 #include "lwip/sys.h"
 
 
-
-/** The default SSID of the access point */
-#define WIFI_DEFAULT_SSID "fuzztrap-gamma"
-
-/** The default password */
-#define WIFI_DEFAULT_PASSWORD "hLt2-Zr!9-8XFo-66bl-qebu-Mr1p-{hqn-LV41"
-
-/** The default channel the WiFi will operate on */
-#define WIFI_DEFAULT_CHANNEL 1
-
-/** The maximum number of clients that can connect simultaneously */
-#define WIFI_MAX_CLIENT_CONNECTIONS 4
-
-/** The country code for the region the device will operate */
-#define WIFI_COUNTRY_CODE "AU"
+#include "wifi.h"
 
 static const char *TAG = "WiFi softAP";
 
@@ -103,18 +89,12 @@ void wifi_init() {
 }
 
 
-/**
- * Start the WiFi Access Point
- */
 void wifi_start() {
   ESP_ERROR_CHECK( esp_wifi_start() );
   ESP_LOGI(TAG, "Started WiFi Access Point");
 }
 
 
-/**
- * Stop the WiFi Access Point
- */
 void wifi_stop() {
   ESP_ERROR_CHECK(esp_wifi_stop());
   ESP_LOGI(TAG, "Stopped WiFi Access Point");

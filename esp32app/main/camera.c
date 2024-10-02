@@ -4,6 +4,9 @@
 #include "freertos/task.h"
 
 #include "esp_camera.h"
+
+#include <string.h>
+
 #include "filesystem.h"
 
 
@@ -67,6 +70,10 @@ static camera_config_t camera_config = {
     .grab_mode = CAMERA_GRAB_WHEN_EMPTY,
 };
 
+
+static bool camera_has_initialised = false;
+
+
 esp_err_t camera_init() {
   // initialize the camera
   esp_err_t err = esp_camera_init(&camera_config);
@@ -75,11 +82,22 @@ esp_err_t camera_init() {
     return err;
   }
 
+  camera_has_initialised = true;
+
   return ESP_OK;
 }
 
 
-esp_err_t camera_capture() {
+esp_err_t camera_capture(char *captured_filename, size_t filename_length, size_t *picture_size) {
+  
+  /* check to ensure the camera has been initialised */
+  if (!camera_has_initialised) {
+    ESP_LOGW(TAG, "Attempted to use camera before it was initialised");
+    return ESP_FAIL;
+  }
+
+  
+  
   ESP_LOGI(TAG, "Capturing Image");
   camera_fb_t *picture = esp_camera_fb_get();
 
@@ -90,14 +108,28 @@ esp_err_t camera_capture() {
 
   ESP_LOGI(TAG, "Captured Image. size: %zu bytes", picture->len);
 
-  /* Save the picture to disk here */
-  // error checking here
-  write_file("capture.jpg", picture->buf, picture->len);
 
+  // generate the filename here
+  char *filename = "capture.jpg";
+
+  /* Save the picture to disk here */
+  //esp_err_t ret = write_file(filename, picture->buf, picture->len);
+  esp_err_t ret = filesystem_write(filename, picture->buf, picture->len);
+  if (ret != ESP_OK) {
+    esp_camera_fb_return(picture);
+    return ESP_FAIL;
+  }
+
+  if (captured_filename != NULL && filename_length > 0) {
+    strncpy(captured_filename, filename, filename_length);
+  }
+  
+  if (picture_size != NULL) {
+    *picture_size = picture->len;
+  }
+  
   /* ensure the framebuffer is returned to the driver */
   esp_camera_fb_return(picture);
 
   return ESP_OK;
 }
-
-
