@@ -20,10 +20,10 @@ int rtc_set_time(struct tm *time) {
 }
 
 /* Get the current time */
-int rtc_get_time(struct tm *time) {
+int rtc_get_time(struct tm *now_time) {
     time_t now;
     time(&now);
-    *time = *localtime(&now);
+    *now_time = *localtime(&now);
     return 0;
 }
 

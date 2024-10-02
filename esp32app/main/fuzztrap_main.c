@@ -45,7 +45,8 @@ void app_main(void) {
 
   /* Start the Webserver */
   ESP_LOGI(TAG, "Starting Webserver");
-  webserver_start();
+  webserver_init();
+  //webserver_start();
 
   while (true) {
     vTaskDelay(60000 / portTICK_PERIOD_MS);

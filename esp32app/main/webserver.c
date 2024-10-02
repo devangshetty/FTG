@@ -1,7 +1,14 @@
 #include "esp_log.h"
 #include "esp_http_server.h"
+#include "cJSON.h"
 #include "webserver.h"
 #include "camera.h"
+#include "time.h"
+#include "rtc.h"
+#include "filesystem.h"
+#include "wifi.h"
+#include "gpio.h"
+
 
 static const char *TAG = "webserver";
 httpd_handle_t server = NULL;
@@ -172,7 +179,7 @@ esp_err_t capture_get_handler(httpd_req_t *req) {
     ESP_LOGI(TAG, "Capturing image");
 
     // Use the camera_capture function instead of direct access
-    esp_err_t ret = camera_capture();
+    esp_err_t ret = camera_capture(NULL, 0, NULL);
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "Failed to capture image");
         httpd_resp_send_500(req);
@@ -265,7 +272,7 @@ httpd_uri_t capture = {
 httpd_uri_t wifi_time_set = {
     .uri      = "/wifi-time-set",
     .method   = HTTP_POST,
-    .handler  = set_wifi_time_post_handler,
+    .handler  = wifi_time_set_post_handler,
     .user_ctx = NULL
 };
 
@@ -273,7 +280,7 @@ httpd_uri_t wifi_time_set = {
 httpd_uri_t armed_time_set = {
     .uri      = "/armed-time-set",
     .method   = HTTP_POST,
-    .handler  = set_armed_time_post_handler,
+    .handler  = armed_time_set_post_handler,
     .user_ctx = NULL
 };
 
@@ -290,42 +297,4 @@ void webserver_init(void) {
         httpd_register_uri_handler(server, &wifi_time_set);
         httpd_register_uri_handler(server, &armed_time_set);
     }
-}
-
-void app_main(void) {
-  
-  /* Initialize NVS */
-  esp_err_t ret = nvs_flash_init();
-  if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-    ESP_ERROR_CHECK(nvs_flash_erase());
-    ret = nvs_flash_init();
-  }
-  ESP_ERROR_CHECK(ret);
-
-  /* Initialise the WiFi */
-  ESP_LOGI(TAG, "Initializing WiFi");
-  wifi_init();
-
-  /* Start the WiFi */
-  ESP_LOGI(TAG, "Starting WiFi");
-  wifi_start();
-
-  /* Initialise the camera */
-  ESP_LOGI(TAG, "Initializing Camera");
-  camera_init();
-
-  /* Initialize the filesystem */
-  ESP_ERROR_CHECK(filesystem_mount());
-
-  /* Initialize the GPIO */
-  ESP_LOGI(TAG, "Initializing GPIO");
-  gpio_init();
-
-  /* Start the HTTP server */
-  ESP_LOGI(TAG, "Starting HTTP Server");
-  start_webserver();
-
-  while (true) {
-    vTaskDelay(60000 / portTICK_PERIOD_MS);
-  }
 }
