@@ -124,25 +124,25 @@ esp_err_t capture_get_handler(httpd_req_t *req)
 {
     ESP_LOGI(TAG, "Capturing image");
     
-    camera_fb_t *pic = esp_camera_fb_get();  // Capture the image
-    if (!pic) {
-        ESP_LOGE(TAG, "Camera capture failed");
-        httpd_resp_send_500(req);
-        return ESP_FAIL;
-    }
+    //camera_fb_t *pic = esp_camera_fb_get();  // Capture the image
+    // if (!pic) {
+    //     ESP_LOGE(TAG, "Camera capture failed");
+    //     httpd_resp_send_500(req);
+    //     return ESP_FAIL;
+    // }
 
     // Send the image back in the HTTP response
     httpd_resp_set_type(req, "image/jpeg");
     httpd_resp_set_hdr(req, "Content-Disposition", "inline; filename=capture.jpg");
-    httpd_resp_send(req, (const char *)pic->buf, pic->len);
+    //httpd_resp_send(req, (const char *)pic->buf, pic->len);
 
     // Return the frame buffer back
-    esp_camera_fb_return(pic);
+    //esp_camera_fb_return(pic);
     return ESP_OK;
 }
 
 /* URI handler for serving the HTML page */
-httpd_uri_t index = {
+httpd_uri_t index_page = {
     .uri      = "/",
     .method   = HTTP_GET,
     .handler  = index_get_handler,
@@ -165,7 +165,7 @@ void webserver_init(void) {
     ESP_LOGI(TAG, "Webserver initialized");
 
     if (httpd_start(&server, &config) == ESP_OK) {
-        httpd_register_uri_handler(server, &index);  // Register the root path
+        httpd_register_uri_handler(server, &index_page);  // Register the root path
         httpd_register_uri_handler(server, &capture);
     }
 }

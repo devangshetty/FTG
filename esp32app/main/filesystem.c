@@ -155,7 +155,8 @@ FILE *filesystem_open_to_read(const char *filename, size_t *file_size) {
   char filepath[MAX_FILE_PATH_LEN];
   esp_err_t ret = ESP_FAIL;
 
-  char **bases = {base_path_sdcard, base_path_internal, NULL};
+  const char *base_list[] = {base_path_sdcard, base_path_internal, NULL};
+  char **bases = (char **) base_list;
 
   if (base_path != base_path_sdcard) {
     bases += 1;   /* skip the SD Card if not mounted */
@@ -265,9 +266,14 @@ esp_err_t filesystem_write(const char *filename, const uint8_t *data, size_t len
     while((entry = readdir(dir)) != NULL) {
       if (entry->d_type == DT_REG) {
 
-        snprintf(filepath, MAX_FILE_PATH_LEN, "%s/%s", base_path, entry->d_name);
+        int sret = snprintf(filepath, MAX_FILE_PATH_LEN, "%s/%s",
+                 base_path, entry->d_name);
+        if (sret >= MAX_FILE_PATH_LEN) {
+          ESP_LOGE(TAG, "Filepath too long: %s", filepath);
+          continue;
+        }
 
-        int sret = stat(filepath, &stat_info);
+        sret = stat(filepath, &stat_info);
         if (sret != 0) {
           ESP_LOGE(TAG, "Could Not stat %s", filepath);
           return ESP_FAIL;
@@ -392,9 +398,13 @@ esp_err_t filesystem_next_file( fs_itr_t *iterator, fs_file_info_t *file_info ) 
   struct stat stat_info;
   char filepath[MAX_FILE_PATH_LEN];
 
-  snprintf(filepath, MAX_FILE_PATH_LEN, "%s/%s", base_path, iterator->entry->d_name);
+  int sret = snprintf(filepath, MAX_FILE_PATH_LEN, "%s/%s", base_path, iterator->entry->d_name);
+  if (sret >= MAX_FILE_PATH_LEN) {
+    ESP_LOGE(TAG, "Filepath is too long: %s", filepath);
+    return ESP_FAIL;
+  }
 
-  int sret = stat(filepath, &stat_info);
+  sret = stat(filepath, &stat_info);
   if (sret != 0) {
     ESP_LOGE(TAG, "Could Not stat %s", filepath);
     return ESP_FAIL;
@@ -423,8 +433,8 @@ esp_err_t filesystem_get_iterator(fs_itr_t *iterator) {
     return ESP_FAIL;
   }
 
-  struct dirent *entry;
-  struct stat entry_stat;
+  //struct dirent *entry;
+  //struct stat entry_stat;
 
   DIR *dir = opendir(base_path);
   if (dir == NULL) {

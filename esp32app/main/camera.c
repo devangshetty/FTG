@@ -92,7 +92,7 @@ esp_err_t camera_capture(char *captured_filename, size_t filename_length, size_t
   
   /* check to ensure the camera has been initialised */
   if (!camera_has_initialised) {
-    LOG_W(TAG, "Attempted to use camera before it was initialised");
+    ESP_LOGW(TAG, "Attempted to use camera before it was initialised");
     return ESP_FAIL;
   }
 

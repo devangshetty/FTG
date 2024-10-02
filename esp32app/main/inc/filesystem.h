@@ -14,6 +14,7 @@
 #define _FUZZTRAP_FILESYSTEM
 
 #include "esp_system.h"
+#include <dirent.h>
 
 #define FS_MOUNT_POINT_INTERNAL "/spiflash"
 #define FS_MOUNT_POINT_SDCARD   "/sdcard"
