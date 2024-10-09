@@ -208,21 +208,27 @@ esp_err_t index_get_handler(httpd_req_t *req)
     return ESP_OK;
 }
 
-/* HTTP GET handler for capturing and returning a camera image */
 esp_err_t capture_get_handler(httpd_req_t *req) {
     ESP_LOGI(TAG, "Capturing image");
 
-    // Use the camera_capture function instead of direct access
-    esp_err_t ret = camera_capture(NULL, 0, NULL);
-    if (ret != ESP_OK) {
+    uint8_t *image_buffer = NULL;
+    size_t image_size = 0;
+
+    // Use the camera_capture_temp function to capture the image in a buffer
+    esp_err_t ret = camera_capture_temp(&image_buffer, &image_size);
+    if (ret != ESP_OK || image_buffer == NULL || image_size == 0) {
         ESP_LOGE(TAG, "Failed to capture image");
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
 
-    // Respond with success if the image was captured and stored successfully
-    const char* resp_str = "Image captured and stored successfully!";
-    httpd_resp_send(req, resp_str, strlen(resp_str));
+    // Send the image as the response
+    httpd_resp_set_type(req, "image/jpeg");
+    httpd_resp_send(req, (const char *)image_buffer, image_size);
+
+    // Free the buffer if needed (depends on how camera_capture_temp manages memory)
+    free(image_buffer);
+
     return ESP_OK;
 }
 
