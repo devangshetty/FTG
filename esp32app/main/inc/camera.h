@@ -11,6 +11,8 @@
 #ifndef _FUZZTRAP_CAMERA
 #define _FUZZTRAP_CAMERA
 
+#include "esp_system.h"
+
 /**
  * Initialise the Camera. This must be done before any other attempt to use the
  * camera.
@@ -34,5 +36,18 @@ esp_err_t camera_init();
  *      image could not be saved
  */
 esp_err_t camera_capture(char *captured_filename, size_t filename_length, size_t *picture_size);
+
+/**
+ * Captures a camera image in JPEG format into an internal temporary buffer.
+ * On successful completion, the buffer pointer will be updated to point to the
+ * temporary image The picture_size field will be updated to contain the number
+ * of bytes in the image
+ * 
+ * @param buffer    The pointer will be updated to point to the temporary image data
+ * @param picture_size  The size of the picture data in the buffer
+ * 
+ * @returns ESP_OK if the temporary image is available, or ESP_FAIL otherwise
+ */
+esp_err_t camera_capture_temp(uint8_t **buffer, size_t *picture_size);
 
 #endif
