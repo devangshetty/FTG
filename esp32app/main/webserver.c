@@ -252,7 +252,7 @@ esp_err_t capture_get_handler(httpd_req_t *req) {
     httpd_resp_set_type(req, "image/jpeg");
     httpd_resp_send(req, (const char *)image_buffer, image_size);
 
-    // Free the buffer if needed (depends on how camera_capture_temp manages memory)
+    // Free the buffer 
     free(image_buffer);
 
     return ESP_OK;
