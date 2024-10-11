@@ -133,3 +133,27 @@ esp_err_t camera_capture(char *captured_filename, size_t filename_length, size_t
 
   return ESP_OK;
 }
+
+// New function to capture image into temporary buffer
+esp_err_t camera_capture_temp(uint8_t **buffer, size_t *picture_size) {
+    if (!camera_has_initialised) {
+        ESP_LOGW(TAG, "Attempted to use camera before it was initialised");
+        return ESP_FAIL;
+    }
+
+    ESP_LOGI(TAG, "Capturing image into temporary buffer");
+    camera_fb_t *picture = esp_camera_fb_get();
+    
+    if (picture == NULL) {
+        ESP_LOGE(TAG, "Camera capture failed");
+        return ESP_FAIL;
+    }
+
+    *buffer = picture->buf;
+    *picture_size = picture->len;
+
+    ESP_LOGI(TAG, "Captured image. Size: %zu bytes", picture->len);
+    esp_camera_fb_return(picture);
+
+    return ESP_OK;
+}
