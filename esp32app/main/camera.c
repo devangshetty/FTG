@@ -134,26 +134,33 @@ esp_err_t camera_capture(char *captured_filename, size_t filename_length, size_t
   return ESP_OK;
 }
 
-// New function to capture image into temporary buffer
 esp_err_t camera_capture_temp(uint8_t **buffer, size_t *picture_size) {
-    if (!camera_has_initialised) {
-        ESP_LOGW(TAG, "Attempted to use camera before it was initialised");
-        return ESP_FAIL;
-    }
+  
+  if (!camera_has_initialised) {
+    ESP_LOGW(TAG, "Attempted to capture before camera was initialized");
+    return ESP_FAIL;
+  }
 
-    ESP_LOGI(TAG, "Capturing image into temporary buffer");
-    camera_fb_t *picture = esp_camera_fb_get();
-    
-    if (picture == NULL) {
-        ESP_LOGE(TAG, "Camera capture failed");
-        return ESP_FAIL;
-    }
+  // Capture the image
+  camera_fb_t *pic = esp_camera_fb_get();  // Get a pointer to the frame buffer
+  if (!pic) {
+    ESP_LOGE(TAG, "Camera capture failed");
+    return ESP_FAIL;
+  }
 
-    *buffer = picture->buf;
-    *picture_size = picture->len;
+  // Assign the buffer and size to the output parameters
+  *buffer = malloc(pic->len); // Allocate memory for buffer
+  if (!*buffer) {
+    ESP_LOGE(TAG, "Failed to allocate buffer");
+    esp_camera_fb_return(pic);
+    return ESP_FAIL;
+  }
+  memcpy(*buffer, pic->buf, pic->len);  // Copy the data to user-allocated buffer
+  *picture_size = pic->len;
 
-    ESP_LOGI(TAG, "Captured image. Size: %zu bytes", picture->len);
-    esp_camera_fb_return(picture);
+  // Return the frame buffer back to the driver
+  esp_camera_fb_return(pic);  // Important to avoid memory leaks
 
-    return ESP_OK;
+  return ESP_OK;
 }
+
