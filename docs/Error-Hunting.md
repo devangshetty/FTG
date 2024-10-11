@@ -30,6 +30,7 @@ Vtable (vptr) value is null:
 **Still Investigating where null setting happened**
 
 **0x800298f_0x8009214_write_error**
+
 <img width="442" alt="(qdb) c" src="https://github.cs.adelaide.edu.au/Mobile-And-Wireless-Systems-2024/FuzzTrapGamma/assets/4048/b1267045-1549-4c9f-9286-8a7e48d5d6aa">
 
 <img width="410" alt="(gdb) disassem" src="https://github.cs.adelaide.edu.au/Mobile-And-Wireless-Systems-2024/FuzzTrapGamma/assets/4048/3d7364ca-4b2d-4db9-9f50-775529eaea23">
