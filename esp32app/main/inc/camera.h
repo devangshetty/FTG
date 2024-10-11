@@ -4,20 +4,23 @@
  * The camera module used to capture images from the image sensor attached to
  * the ESP32 board. It uses esp_camera to control the camera. First the camera
  * should be initialised with camera_init(). Thereafter images can be captured
- * with the camera_capture() function.
+ * with the camera_capture() function or into a temporary buffer with camera_capture_temp().
  */
-
 
 #ifndef _FUZZTRAP_CAMERA
 #define _FUZZTRAP_CAMERA
 
+#include "esp_err.h"
+#include <stdint.h>
+#include <stddef.h>
+
 /**
  * Initialise the Camera. This must be done before any other attempt to use the
  * camera.
+ * 
  * @return ESP_OK on success, or ESP_FAIL if the camera could not initialise
  */
 esp_err_t camera_init();
-
 
 /**
  * Capture an image from the camera and save the JPEG to storage. The filename
@@ -25,14 +28,25 @@ esp_err_t camera_init();
  * the caller using the pointer parameters.
  * 
  * @param captured_filename  The filename of the image if captured, is placed in
- *      this buffer
- * @param filename_length    The length of the buffer to store the filename into
+ *      this buffer.
+ * @param filename_length    The length of the buffer to store the filename into.
  * @param picture_size       A pointer to size_t that will be set to the size of
- *      of the image (in bytes)
+ *      the image (in bytes).
  * 
- * @return ESP_OK if the image was stored successfully, or ESP_FAIL if thee
- *      image could not be saved
+ * @return ESP_OK if the image was stored successfully, or ESP_FAIL if the
+ *      image could not be saved.
  */
 esp_err_t camera_capture(char *captured_filename, size_t filename_length, size_t *picture_size);
 
-#endif
+/**
+ * Capture a camera image in JPEG format into an internal temporary buffer.
+ * On successful completion, the buffer pointer will be updated to point to the temporary image.
+ * The picture_size field will be updated to contain the number of bytes in the image.
+ *
+ * @param buffer        A pointer to the buffer where the captured image will be stored.
+ * @param picture_size  A pointer to a size_t where the size of the captured image will be stored.
+ * @return ESP_OK on success, or ESP_FAIL if the capture failed.
+ */
+esp_err_t camera_capture_temp(uint8_t **buffer, size_t *picture_size);
+
+#endif // _FUZZTRAP_CAMERA
