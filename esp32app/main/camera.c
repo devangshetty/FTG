@@ -134,17 +134,6 @@ esp_err_t camera_capture(char *captured_filename, size_t filename_length, size_t
   return ESP_OK;
 }
 
-
-static uint8_t *temp_picture_buffer = NULL;
-static size_t temp_picture_size = 0;
-
-
-/**
- * Captures a camera image in JPEG format into an internal temporary buffer.
- * On successful completion, the buffer pointer will be updated to point to the
- * temporary image The picture_size field will be updated to contain the number
- * of bytes in the image
- */
 esp_err_t camera_capture_temp(uint8_t **buffer, size_t *picture_size) {
   /* check to ensure the camera has been initialised */
   if (!camera_has_initialised) {
@@ -162,28 +151,20 @@ esp_err_t camera_capture_temp(uint8_t **buffer, size_t *picture_size) {
 
   ESP_LOGI(TAG, "Captured Image. size: %zu bytes", picture->len);
 
-  if (temp_picture_buffer == NULL || temp_picture_size < picture->len) {
-    free(temp_picture_buffer);  // safe to call free on NULL pointer
-    temp_picture_buffer = malloc(picture->len);
-    if (temp_picture_buffer == NULL) {
-      esp_camera_fb_return(picture);
-      return ESP_FAIL;
-    }
-    temp_picture_size = picture->len;
+  *buffer = malloc(picture->len);
+  if (*buffer == NULL) {
+    ESP_LOGE(TAG, "Failed to allocate buffer");
+    esp_camera_fb_return(pic);
+    return ESP_FAIL;
   }
 
-  /* copy the picture into the buffer */
-  memcpy(temp_picture_buffer, picture->buf, picture->len);
-
-  *buffer = temp_picture_buffer;
+  memcpy(buffer, picture->buf, picture->len);
   *picture_size = picture->len;
   
   /* ensure the framebuffer is returned to the driver */
   esp_camera_fb_return(picture);
 
+
   return ESP_OK;
 }
 
-
-// management thread to clear the buffer after a period of inactivity
-// also to handle the taking of the photos
