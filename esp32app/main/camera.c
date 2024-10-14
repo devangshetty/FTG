@@ -154,7 +154,7 @@ esp_err_t camera_capture_temp(uint8_t **buffer, size_t *picture_size) {
   *buffer = malloc(picture->len);
   if (*buffer == NULL) {
     ESP_LOGE(TAG, "Failed to allocate buffer");
-    esp_camera_fb_return(pic);
+    esp_camera_fb_return(picture);
     return ESP_FAIL;
   }
 
