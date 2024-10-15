@@ -14,13 +14,7 @@ static const char *TAG = "webserver";
 httpd_handle_t server = NULL;
 
 /* HTML code to be served */
-static const char* index_html = "<!DOCTYPE html>"
-"<html lang=\"en\">"
-"<head>"
-"    <meta charset=\"UTF-8\">"
-"    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
-"    <title>FuzzTrapGamma - Camera Control</title>"
-"    <style>"
+"<style>"
 "        body {"
 "            font-family: 'Arial', sans-serif;"
 "            background-color: #f0f0f0;"
@@ -30,7 +24,8 @@ static const char* index_html = "<!DOCTYPE html>"
 "            flex-direction: column;"
 "            justify-content: center;"
 "            align-items: center;"
-"            height: 100vh;"
+"            min-height: 100vh;" 
+"            overflow-y: auto;"  
 "            overflow-x: hidden;"
 "        }"
 "        header {"
@@ -89,8 +84,7 @@ static const char* index_html = "<!DOCTYPE html>"
 "            background-color: #333;"
 "            color: white;"
 "            padding: 10px;"
-"            position: fixed;"
-"            bottom: 0;"
+"            position: relative;" 
 "            width: 100%;"
 "            text-align: center;"
 "        }"
@@ -146,8 +140,7 @@ static const char* index_html = "<!DOCTYPE html>"
 "                font-size: 0.75rem;"
 "            }"
 "        }"
-"    </style>"
-"</head>"
+"</style>"
 "<body>"
 "    <header><h1>FuzzTrapGamma - Camera Control</h1></header>"
 "    <div class=\"container\">"
@@ -389,7 +382,7 @@ httpd_uri_t index_page = {
 
 /* URI handler for capturing an image */
 httpd_uri_t capture = {
-    .uri      = "/capture",
+    .uri      = "/camera.jpg",  
     .method   = HTTP_GET,
     .handler  = capture_get_handler,
     .user_ctx = NULL
