@@ -169,6 +169,14 @@ httpd_handle_t server = NULL;
 "            <h3>Saved Images</h3>"
 "            <div id=\"imagesList\"></div>"
 "        </div>"
+"        <div class=\"input-section\">"
+"            <h3>Set WiFi Credentials</h3>"
+"            <label for=\"wifi-ssid\">WiFi SSID:</label>"
+"            <input type=\"text\" id=\"wifi-ssid\" />"
+"            <label for=\"wifi-password\">WiFi Password:</label>"
+"            <input type=\"password\" id=\"wifi-password\" />"
+"            <button class=\"btn btn-secondary\" onclick=\"setWifiCredentials()\">Set WiFi Credentials</button>"
+"        </div>"
 "    </div>"
 "    <footer>&copy; 2024 FuzzTrapGamma</footer>"
 "    <script>"
@@ -214,6 +222,34 @@ httpd_handle_t server = NULL;
 "                    });"
 "                });"
 "        }"
+"        function setWifiCredentials() {"
+"            let ssid = document.getElementById('wifi-ssid').value;"
+"            let password = document.getElementById('wifi-password').value;"
+"            fetch('/set-wifi-credentials', {"
+"                method: 'POST',"
+"                headers: { 'Content-Type': 'application/json' },"
+"                body: JSON.stringify({ ssid: ssid, password: password })"
+"            })"
+"            .then(response => response.text())"
+"            .then(data => {"
+"                // Show success message in alert"
+"                alert(data);"
+""
+"                // Optionally clear the input fields"
+"                document.getElementById('wifi-ssid').value = '';"
+"                document.getElementById('wifi-password').value = '';"
+""
+"                // Create a message div to inform the user"
+"                const messageDiv = document.createElement('div');"
+"                messageDiv.innerHTML = '<p>WiFi credentials updated successfully! Restarting WiFi... Please reconnect to the new network.</p>';"
+"                document.body.appendChild(messageDiv);  // Display message on the webpage"
+"            })"
+"            .catch(error => {"
+"                console.error('Error:', error);"
+"                alert('Failed to set WiFi credentials. Please try again.');"
+"            });"
+"        }"
+
 "        loadImages();"
 "    </script>"
 "</body>"
@@ -372,6 +408,54 @@ esp_err_t serve_image_handler(httpd_req_t *req) {
     return ESP_OK;
 }
 
+esp_err_t wifi_credentials_set_post_handler(httpd_req_t *req) {
+    char content[100];
+    int ret = httpd_req_recv(req, content, req->content_len);
+    if (ret <= 0) {
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
+
+    // Parse JSON content
+    cJSON *root = cJSON_Parse(content);
+    const char *ssid = cJSON_GetObjectItem(root, "ssid")->valuestring;
+    const char *password = cJSON_GetObjectItem(root, "password")->valuestring;
+
+    // Check if SSID or password is null
+    if (ssid == NULL || password == NULL) {
+        httpd_resp_sendstr(req, "Invalid SSID or Password. Please try again.");
+        cJSON_Delete(root);
+        return ESP_FAIL;
+    }
+
+    // Save SSID and password to NVS
+    esp_err_t res = wifi_save_credentials(ssid, password);
+    if (res != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to save WiFi credentials");
+        httpd_resp_sendstr(req, "Error saving WiFi credentials. Please try again.");
+        cJSON_Delete(root);
+        return ESP_FAIL;
+    }
+
+    cJSON_Delete(root);
+
+    // Inform client of success
+    httpd_resp_sendstr(req, "WiFi credentials set successfully. The system will restart WiFi in a few seconds. Please reconnect.");
+
+    // Delay to ensure the response is sent before restarting WiFi
+    vTaskDelay(pdMS_TO_TICKS(2000)); // Delay for 2 seconds
+
+    // Restart WiFi to apply new credentials
+    ESP_LOGI(TAG, "Restarting WiFi with new credentials...");
+    wifi_stop();
+    wifi_init();
+    wifi_start();
+
+    return ESP_OK;
+}
+
+
+
 /* URI handler for serving the HTML page */
 httpd_uri_t index_page = {
     .uri      = "/",
@@ -420,6 +504,13 @@ httpd_uri_t list_images = {
     .user_ctx = NULL
 };
 
+/* URI handler for setting WiFi credentials */
+httpd_uri_t set_wifi_credentials = {
+    .uri      = "/set-wifi-credentials",
+    .method   = HTTP_POST,
+    .handler  = wifi_credentials_set_post_handler,
+    .user_ctx = NULL
+};
 
 /**
  * Initializes the webserver, setting up the HTTP URI handlers.
@@ -435,5 +526,6 @@ void webserver_init(void) {
         httpd_register_uri_handler(server, &serve_image);
         httpd_register_uri_handler(server, &wifi_time_set);
         httpd_register_uri_handler(server, &armed_time_set);
+        httpd_register_uri_handler(server, &set_wifi_credentials);  // Register new wifi handler
     }
 }
