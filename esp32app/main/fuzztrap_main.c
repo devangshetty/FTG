@@ -27,6 +27,16 @@ void app_main(void) {
   /* Initialize the WiFi */
   ESP_LOGI(TAG, "Initializing WiFi");
   wifi_init();
+  
+  /* Load saved credentials from NVS and apply them */
+  char ssid[32] = {0};
+  char password[64] = {0};
+  ret = wifi_load_credentials(ssid, password);  // Retrieve credentials
+  if (ret == ESP_OK && strlen(ssid) > 0) {
+    // If credentials are found and valid, apply them
+    ESP_LOGI(TAG, "Applying saved WiFi credentials: SSID=%s", ssid);
+    wifi_apply_credentials(ssid, password);
+  }
 
   /* Start the WiFi */
   ESP_LOGI(TAG, "Starting WiFi");
