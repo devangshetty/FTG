@@ -3,10 +3,7 @@
  * 
  * Control the WiFi of the board. It sets up a software Access Point which can
  * be used to connect to the board. The WiFi needs to be initialised before it
- * can be started. Currently there is no way to change the access point name or
- * the password.
- * 
- * TODO: add functions to change access point name and password
+ * can be started. The SSID and password can be changed and saved to NVS.
  */
 
 #ifndef _FUZZTRAP_WIFI
@@ -39,8 +36,32 @@ void wifi_stop();
 void wifi_start();
 
 /**
- * Initialise the WiFi into access point mode
+ * Initialise the WiFi into access point mode. This function also attempts to
+ * load previously saved SSID and password from NVS. If no saved credentials 
+ * are found, it falls back to the default SSID and password.
  */
 void wifi_init();
 
-#endif
+/**
+ * Save the provided SSID and password into NVS.
+ * 
+ * @param ssid The SSID of the WiFi access point
+ * @param password The password of the WiFi access point
+ * 
+ * @return ESP_OK if the credentials were saved successfully, otherwise an error code.
+ */
+esp_err_t wifi_save_credentials(const char *ssid, const char *password);
+
+/**
+ * Load the WiFi SSID and password from NVS.
+ * 
+ * @param ssid A buffer to store the loaded SSID
+ * @param ssid_len The size of the SSID buffer
+ * @param password A buffer to store the loaded password
+ * @param pass_len The size of the password buffer
+ * 
+ * @return ESP_OK if the credentials were loaded successfully, otherwise an error code.
+ */
+esp_err_t wifi_load_credentials(char *ssid, size_t ssid_len, char *password, size_t pass_len);
+
+#endif 
