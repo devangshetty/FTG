@@ -8,4 +8,5 @@ idf_component_register(
         "webserver.c"
         "rtc.c"
     INCLUDE_DIRS "inc"
+    EMBED_FILES "index.html"
 )

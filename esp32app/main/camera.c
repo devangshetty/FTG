@@ -149,7 +149,7 @@ esp_err_t camera_capture_temp(uint8_t **buffer, size_t *picture_size) {
     return ESP_FAIL;
   }
 
-  ESP_LOGI(TAG, "Captured Image. size: %zu bytes", picture->len);
+  ESP_LOGI(TAG, "Captured Temp Image. size: %zu bytes", picture->len);
 
   *buffer = malloc(picture->len);
   if (*buffer == NULL) {
@@ -158,7 +158,7 @@ esp_err_t camera_capture_temp(uint8_t **buffer, size_t *picture_size) {
     return ESP_FAIL;
   }
 
-  memcpy(buffer, picture->buf, picture->len);
+  memcpy(*buffer, picture->buf, picture->len);
   *picture_size = picture->len;
   
   /* ensure the framebuffer is returned to the driver */

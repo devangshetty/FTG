@@ -15,6 +15,9 @@
 
 static const char *TAG = "WiFi softAP";
 
+#define WIFI_NAMESPACE  "wifi"
+#define WIFI_SSID_KEY   "ssid"
+#define WIFI_PASS_KEY   "password"
 
 /**
  * Handler for when clients connect and disconnect from the access point. Currently
@@ -76,7 +79,7 @@ esp_err_t wifi_load_credentials(char *ssid, size_t ssid_len, char *password, siz
     nvs_handle_t nvs_handle;
     esp_err_t err = nvs_open(WIFI_NAMESPACE, NVS_READONLY, &nvs_handle);
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Error opening NVS handle!");
+        ESP_LOGE(TAG, "Error opening NVS handle!: %s", esp_err_to_name(err));
         return err;
     }
 
