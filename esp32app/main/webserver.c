@@ -14,17 +14,17 @@ static const char *TAG = "webserver";
 httpd_handle_t server = NULL;
 
 /* Get the HTML code to serve from an embedded file */
-extern const char index_html[] asm("_binary_index_html_start");
-extern const char index_html_end[] asm("_binary_index_html_end");
-const size_t index_html_size = (index_html_end - index_html);
+extern const unsigned char index_html[] asm("_binary_index_html_start");
+extern const unsigned char index_html_end[] asm("_binary_index_html_end");
 
 
 
 /* HTTP GET handler for serving the HTML page */
 esp_err_t index_get_handler(httpd_req_t *req)
 {
+    const size_t index_html_size = (index_html_end - index_html);
     httpd_resp_set_type(req, "text/html");
-    httpd_resp_send(req, index_html, index_html_size);
+    httpd_resp_send(req, (const char *) index_html, index_html_size);
     return ESP_OK;
 }
 
