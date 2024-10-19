@@ -14,28 +14,43 @@
 static const char *TAG = "SPI_BRIDGE"
 
 
-#define SPI_BRIDGE_HANDSHAKE    2
-#define SPI_BRIDGE_MOSI         12
-#define SPI_BRIDGE_MISO         13
-#define SPI_BRIDGE_SCLK         15
-#define SPI_BRIDGE_CS           14
+#define SPI_BRIDGE_HANDSHAKE    2       /**< Pin to use for handshake */
+#define SPI_BRIDGE_MOSI         12      /**< Pin to use for MOSI */
+#define SPI_BRIDGE_MISO         13      /**< Pin to use for MISO */
+#define SPI_BRIDGE_SCLK         15      /**< Pin to use for SCLK */
+#define SPI_BRIDGE_CS           14      /**< Pin to use for CS */
 
-
+/** The queue to hold pending messages to send */
 static QueueHandle_t spi_bridge_queue = NULL;
 
+/** global rx_buffer (only 1 transaction at a time) */
+static void *spi_bridge_rx_buffer;
+
+/**
+ * Queue a packet at the front of the queue to be sent next
+ */
+static int spi_bridge_send_packet_immediate(spi_bridge_packet_t *packet) {
+    spi_bridge_mgt_t *msg =
+        heaps_caps_malloc(sizeof(spi_bridge_msg_t), MALLOC_CAP_DMA);
+    if (msg == NULL) return -1;
+
+    memcpy(msg->packet, packet, sizeof(protocol_packet_t));
+    msg->id = 0;
+    msg->cb = NULL;
+
+    xQueueSendToFront(spi_bridge_queue, &msg, NULL);
+}
 
 
 
-spi_bridge_msg_t *spi_bridge_send_msg(uint32_t cmd, struct tm *payload,
+int spi_bridge_send_msg(uint32_t cmd, struct tm *payload,
                                      uint32_t id,
                                      void (*cb)(uint32_t id, int result)) {
 
 
-
-    //TODO: ensure malloc is in DMA friendly space
-
-    spi_bridge_mgt_t *msg = malloc(sizeof(spi_bridge_msg_t));
-    if (msg == NULL) return NULL;
+    /* This memory is freed in the main task */
+    spi_bridge_mgt_t *msg = heaps_caps_malloc(sizeof(spi_bridge_msg_t), MALLOC_CAP_DMA);
+    if (msg == NULL) return -1;
 
     msg->packet.command = cmd;
     if (payload != NULL) {
@@ -49,53 +64,59 @@ spi_bridge_msg_t *spi_bridge_send_msg(uint32_t cmd, struct tm *payload,
     msg->id = id;
     msg->callback = cb;
 
-    xQueueSend(spi_bridge_queue, msg, NULL);
+    xQueueSend(spi_bridge_queue, &msg, NULL);
 
-    return msg;
+    return 0;
 }
 
 
 
+
+
 /**
- * Set up the transaction
+ * Set up the transaction. This function takes a message and prepares the
+ * contained packet to be sent across the bridge.
  */
 static void setup_transaction(spi_slave_transaction_t *t, spi_bridge_msg_t *msg) {
     memset(trans, 0, sizeof(trans));
     t.length = sizeof(protocol_packet_t) * 8;
-    t.user = (void *) msg->id;
-    t.tx_buffer = &(msg->packet)
-
-    t.rx_buffer = malloc(sizeof(protocol_packet_t));  /// TODO: make this DMA friendly
+    t.user = (void *) msg;          // store a pointer to this message
+    t.tx_buffer = &(msg->packet)    // the packet should be in DMA capable mem
+    t.rx_buffer = spi_bridge_rx_buffer;
 }
 
 
 /**
- * Process the packet. It takes the request packet and sets the response packet
+ * Process the packet. It takes the packet that was just received and sets the 
+ * reply packet.
+ * @returns 1 if the packet was a response status code and the user callback
+ *      should executed. O if the packet was none, and 2 if there is a reply
+ *      packet.
  */
-static void process_result(protocol_packet_t *request, protocol_packet_t *response) {
-    
+static int process_result(protocol_packet_t *received_packet, protocol_packet_t *reply_packet) {
+
     int ret = 0;
     struct tm time;
 
-    /* extract the set time from the packet */
-    switch (request->command) {
+    /* extract the set time from the received packet */
+    switch (received_packet->command) {
         case SET_TIME:
         case SET_ARM_ON_TIME:
         case SET_ARM_OFF_TIME:
         case SET_WIFI_ON_TIME:
         case SET_WIFI_OFF_TIME:
           struct tm time = {
-            .tm_sec = request->sec,
-            .tm_min = request->min,
-            .tm_hour = request->hour,
-            .tm_mday = request->day,
-            .tm_mon = request->month,
-            .tm_year = request->year
+            .tm_sec = received_packet->sec,
+            .tm_min = received_packet->min,
+            .tm_hour = received_packet->hour,
+            .tm_mday = received_packet->day,
+            .tm_mon = received_packet->month,
+            .tm_year = received_packet->year
         };
         break;
     }
 
-    switch(request->command) {
+    switch(received_packet->command) {
         case SET_TIME:
             ret = rtc_set_time(&time);
             break;
@@ -154,185 +175,121 @@ static void process_result(protocol_packet_t *request, protocol_packet_t *respon
             break;
         
         case NONE:
+            /* do nothing */
+            return 0;
+        
+        case OK:
+        case ERROR:
+            return 1;
             break;
+        
+        default:
+            return 0;   // ignore unrecognised packets
     }
 
-    memset(response, 0, sizeof(protocol_packet_t));
+    /* handle the reply packet */
+    memset(reply_packet, 0, sizeof(protocol_packet_t));
 
     if (ret == 0) {
-        response->command = OK;
+        reply_packet->command = OK;
     }
     else {
-        response->command = ERROR;
+        reply_packet->command = ERROR;
     }
 
-    /* put the times in the response packet */
-    switch (request->command) {
-    case GET_TIME:
-    case GET_ARM_ON_TIME:
-    case GET_ARM_OFF_TIME:
-    case GET_WIFI_ON_TIME:
-    case GET_WIFI_OFF_TIME:
-        request->sec = time.tm_sec;
-        request->min = time.tm_min;
-        request->hour = time.tm_hour;
-        request->day = time.tm_mday;
-        request->month = time.tm_mon;
-        request->year = time.tm_year;
-
+    /* put the times in the reply_packet packet */
+    switch (received_packet->command) {
+        case GET_TIME:
+        case GET_ARM_ON_TIME:
+        case GET_ARM_OFF_TIME:
+        case GET_WIFI_ON_TIME:
+        case GET_WIFI_OFF_TIME:
+            reply_packet->sec = time.tm_sec;
+            reply_packet->min = time.tm_min;
+            reply_packet->hour = time.tm_hour;
+            reply_packet->day = time.tm_mday;
+            reply_packet->month = time.tm_mon;
+            reply_packet->year = time.tm_year;
         break;
     }
+    return 2;
 }
 
 
-
-
-
-
+/**
+ * The SPI bridge server. It runs continuously and handles the passing of
+ * messages across the bridge. Messages are queued using the spi_bridge_send_msg
+ * function. The messages are handled one at a time, and well as passing back
+ * response codes over the bridge.
+ */
 static void spi_bridge_task(void *args) {
     spi_bridge_msg_t *msg;
+    esp_err_t esp_ret;
+    int ret;
 
-    esp_err_t ret;
-
-    /* an empty packet */
-    spi_bridge_msg_t empty = {
-        .packet = {
-            .command = (uint32_t) NONE,
-            .sec = 0,
-            .min = 0,
-            .hour = 0,
-            .day = 0,
-            .month = 0,
-            .year = 0,
-        },
-        .id = 0,
-        .callback = NULL;
-    }
+    spi_bridge_msg_t empty;
+    memset(empty, 0, sizeof(spi_bridge_msg_t));
+    empty.packet.command = NONE;
 
     spi_slave_transaction_t t;
 
+    while (true) {
+        if (xQueueReceive(spi_bridge_queue, &msg, 0)) {
+                /* If there is a packet in the process queue,
+                 * queue it for transmission */
 
+                ESP_LOGI(TAG, , "Sending pending SPI message");
 
-/*
-    queue packet to send,
-    send request
-    send empty packet
-    get the response
+                setup_transaction(&t, msg);
 
-
-
-    if queued empty packet, the packet received will be unused
-    if queued request, need to send an empty packet to get the result
-
-*/
-
-
-
-    while(true) {
-
-        bool request_pending = false;
-
-        /* There need to be a packet ready to go at all times, in-case the
-         * master initiates a transfer.
-         */
-
-        /* check the queue, to see if there is a message to send */
-        if (xQueueReceive(spi_bridge_queue, &msg, 1 / portTICK_PERIOD_MS)) {
-            ESP_LOGI(TAG, "Sending pending SPI message");
-
-            setup_transaction(&t, &msg);
-
-            /* use handshake to signal there is a pending request */
-
-            // transmit
-
-            /* response could be equest or empty */
-
-            /* queue up an empty packet, to get the response to our request */
-
-            // transmit
-
-            // process the response
-
-            // execute callback
-
-
-            spi_slave_queue_trans(HSPI_HOST, &t, portMAX_DELAY);
-            request_pending = true;
-
-
-            /* need to signal to host to get the data */
-            gpio_set_level(GPIO_HANDSHAKE, 1); // fix this
-
+                /* signal host through the handshake */
+                gpio_set_level(GPIO_HANDSHAKE, 1);
         } else {
-            /* queue up an empty packet */
-            setup_transaction(&t, &empty);
-            ret = spi_slave_queue_trans(HSPI_HOST, &empty, portMAX_DELAY);
-
-            // queue
-
-
+                /* If there isn't a message to queue, queue an empty packet */
+                setup_transaction(&t, &empty);
         }
 
+        ret = spi_slave_queue_trans(HSPI_HOST, &t, portMAX_DELAY);
 
+        /* block, waiting for the host to make a transmission */
+        spi_slave_transaction_t *received_trans;
+        // need to set this up?
 
+        ret = spi_slave_get_trans_result(HSPI, &received_trans, portMAX_DELAY);
 
-
-
-        // transmit
-        // response could be empty, or a request
-        // process the packet
-
-        // if we sent a request send an empty packet, to get our response
-        // process it
-        // execute callback
-
-
-        /* At this point there is a packet waiting to be sent
-         * when the master does a transmit it will receive the packet */
-        
-        /* wait for the responses */
-        spi_slave_transaction_t result
-        ret = spi_slave_get_trans_result(HSPI_HOST, &result, portMAX_DELAY);
-
-        /* turn off the handshake */
+        /* got a packet, from the host */
         gpio_set_level(GPIO_HANDSHAKE, 0);
 
-        /* we now have a result, need to process it */
+        /* need to process the response */
+        protocol_packet_t reply; /**< The packet to send back */
+        protocol_packet_t *received =
+            (protocol_packet_t *)received_trans->rx_buffer;
 
-        protocol_packet_t response;
-        protocol_packet_t *request = (protocol_packet_t *) result.rx_buffer;
+        ret = process_result(received, &reply);
+        if (ret == 1) {
+                /* A status packet */
+                /* execute the callback */
+                int r = 1;
+                if (received->command == OK)
+                  r = 0;
+                else if (received->command == ERROR)
+                  r = -1;
 
-        process_result(request, &response);
-
-
-        // transmit a response blocking
-
-        // if made request, execute callback
-
-
-        if (request_pending) {
-            /* need to send an empty packet to get our response */
-
-            // transmit
-
-            // process packet
-
-
+                spi_bridge_msg_t *cb_msg =
+                    (spi_bridge_msg_t *)received_trans->user;
+                *(cb_msg->callback)(cb_msg->id, r);
+        } else if (ret == 2) {
+                /*there is a response packet to send back */
+                spi_bridge_send_packet_immediate(&reply);
         }
 
-
-
+        /* free the msg pointer */
+        if (msg != NULL) {
+                free(msg);
+                msg = NULL;
+        }
     }
 }
-
-
-
-
-WORD_ALIGNED_ATTR char sendbuf[129] = "";
-WORD_ALIGNED_ATTR char recvbuf[129] = "";
-
-
 
 
 int spi_bridge_init() {
@@ -347,7 +304,6 @@ int spi_bridge_init() {
         .quadhd_io_num = -1,
     }
 
-
     /* configure the SPI slave interface */
     spi_slave_interface_config_t slvcfg = {
         .mode = 3,
@@ -361,7 +317,6 @@ int spi_bridge_init() {
 
     ret = spi_slave_initialize(HSPI_HOST, &buscfg, &slvcfg, SPI_DMA_CH_AUTO);
     assert(ret == ESP_OK);
-
 
     ESP_LOGI(TAG, "Configuring GPIO %" PRIu32 " for SPI handshake");
 
@@ -380,7 +335,15 @@ int spi_bridge_init() {
     gpio_set_pull_mode(GPIO_CS, GPIO_PULLUP_ONLY);
 
     /* create a queue to hold the pending messages */
-    spi_bridge_queue = xQueueCreate(10, sizeof(uint32_t));
+    spi_bridge_queue = xQueueCreate(10, sizeof(spi_bridge_msg_t *));
+
+    /* allocate the rx buffer */
+    spi_bridge_rx_buffer =
+        heaps_caps_malloc(sizeof(protocol_packet_t, MALLOC_CAP_DMA);
+    if (spi_bridge_rx_buffer == NULL) {
+        ESP_LOGE(TAG, "Could not allocate rx buffer");
+        return -1;
+    }
 
     /* start the task, which acts as a server */
     xTaskCreate(spi_bridge_task, "spi_bridge_task", 2048, NULL, 10, NULL);

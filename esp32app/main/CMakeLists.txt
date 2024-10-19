@@ -7,5 +7,6 @@ idf_component_register(
         "gpio.c"
         "webserver.c"
         "rtc.c"
+        "spi_bridge.c"
     INCLUDE_DIRS "inc"
 )
