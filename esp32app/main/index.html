@@ -19,6 +19,7 @@
             overflow-y: auto;
             overflow-x: hidden;
         }
+
         header {
             background-color: #007BFF;
             color: white;
@@ -27,10 +28,12 @@
             text-align: center;
             box-sizing: border-box;
         }
+
         h1 {
             margin: 0;
             font-size: 2.5rem;
         }
+
         section {
             margin: 1rem;
             border-radius: 5px;
@@ -38,6 +41,7 @@
             background-color: rgb(248, 249, 250);
             box-sizing: border-box;
         }
+
         .container {
             background-color: #ffffff;
             border-radius: 10px;
@@ -51,18 +55,21 @@
             margin-bottom: 10px;
             box-sizing: border-box;
         }
+
         img {
             width: 100%;
             height: auto;
             border-radius: 10px;
             margin: 20px 0;
         }
+
         .buttons {
             margin-top: 20px;
             display: flex;
             justify-content: center;
             flex-wrap: wrap;
         }
+
         .btn {
             padding: 12px 24px;
             margin: 10px;
@@ -74,15 +81,19 @@
             cursor: pointer;
             transition: background-color 0.3s;
         }
+
         .btn:hover {
             background-color: #218838;
         }
+
         .btn-secondary {
             background-color: #007BFF;
         }
+
         .btn-secondary:hover {
             background-color: #0056b3;
         }
+
         footer {
             background-color: #333;
             color: white;
@@ -92,19 +103,20 @@
             text-align: center;
             box-sizing: border-box;
         }
+
         .input-section {
             margin-top: 20px;
             display: flex;
-            justify-content: center;
+            justify-content: space-between;
             flex-wrap: wrap;
-            align-items: baseline;
+            align-items: center;
             column-gap: 1rem;
         }
+
         .input-section label {
             font-size: 1.2rem;
-            margin-left: 2rem;
-            margin-top: 1rem;
         }
+
         .input-section input {
             padding: 10px;
             font-size: 1rem;
@@ -112,41 +124,65 @@
             border: 1px solid #ccc;
             margin-bottom: 10px;
             box-sizing: border-box;
+            width: 100px;
         }
+
         .image-list {
             margin-top: 20px;
         }
+
         .image-list a {
             display: block;
             margin-bottom: 10px;
             color: #007BFF;
             text-decoration: none;
         }
+
         .image-list a:hover {
             text-decoration: underline;
         }
+
+        .wifi-input-group {
+            display: flex;
+            flex-direction: row;
+            gap: 10px;
+            align-items: center;
+        }
+
         @media (max-width: 600px) {
-            h1 { font-size: 2rem; }
+            h1 {
+                font-size: 2rem;
+            }
+
             .container {
                 padding: 10px;
                 box-shadow: none;
             }
-            .btn { padding: 10px 15px; font-size: 0.8rem; }
+
+            .btn {
+                padding: 10px 15px;
+                font-size: 0.8rem;
+            }
+
             .input-section {
                 flex-direction: column;
                 align-items: center;
             }
-            .input-section label, .input-section input {
+
+            .input-section label,
+            .input-section input {
                 margin-bottom: 10px;
                 width: 100%;
                 text-align: left;
                 width: 90%;
             }
         }
+
         @media (max-width: 400px) {
             h1 {
                 font-size: 1.8rem;
             }
+
             .btn {
                 padding: 8px 12px;
                 font-size: 0.75rem;
@@ -161,55 +197,53 @@
     </header>
     <div class="container">
         <section>
-        <h2>Live Camera Feed</h2>
-        <img src="/camera.jpg" alt="Camera Image" id="cameraImage" style="display: none;">
-        <div class="buttons">
-            <button class="btn" onclick="showLiveCamera()">Show Live Camera Feed</button>
-        </div>
-        </section>
-
-        <section>
-        <h3>WiFi On/Off Times</h3>
-        <div class="input-section">
-            <label for="wifi-on">WiFi On:</label>
-            <input type="time" id="wifi-on" />
-            <label for="wifi-off">WiFi Off:</label>
-            <input type="time" id="wifi-off" />
-            <button class="btn btn-secondary" onclick="setWifiTimes()">Set WiFi Times</button>
-        </div>
-        </section>
-
-        <section>
-        <h3>Armed On/Off Times</h3>
-        <div class="input-section">
-            <label for="armed-on">Armed On:</label>
-            <input type="time" id="armed-on" />
-            <label for="armed-off">Armed Off:</label>
-            <input type="time" id="armed-off" />
-            <button class="btn btn-secondary" onclick="setArmedTimes()">Set Armed Times</button>
-        </div>
-        </section>
-
-        <section>
-        <h3>Set WiFi Credentials</h3>
-        <div class="input-section">
-            <label for="wifi-ssid">WiFi SSID:</label>
-            <input type="text" id="wifi-ssid" />
-            <label for="wifi-password">WiFi Password:</label>
-            <input type="password" id="wifi-password" />
-            <button class="btn btn-secondary" onclick="setWifiCredentials()">Set WiFi Credentials</button>
-        </div>
-        </section>
-
-        <section>
-        <div class="image-list">
-            <h3>Saved Images</h3>
-            <div id="imagesList">
+            <h2>Live Camera Feed</h2>
+            <img src="/camera.jpg" alt="Camera Image" id="cameraImage" style="display: none;">
+            <div class="buttons">
+                <button class="btn" onclick="showLiveCamera()">Show Live Camera Feed</button>
             </div>
-        </div>
         </section>
 
-        
+        <section>
+            <h3>WiFi On/Off Times</h3>
+            <div class="input-section wifi-input-group">
+                <label for="wifi-on">WiFi On:</label>
+                <input type="time" id="wifi-on" />
+                <label for="wifi-off">WiFi Off:</label>
+                <input type="time" id="wifi-off" />
+                <button class="btn btn-secondary" onclick="setWifiTimes()">Set WiFi Times</button>
+            </div>
+        </section>
+
+        <section>
+            <h3>Armed On/Off Times</h3>
+            <div class="input-section wifi-input-group">
+                <label for="armed-on">Armed On:</label>
+                <input type="time" id="armed-on" />
+                <label for="armed-off">Armed Off:</label>
+                <input type="time" id="armed-off" />
+                <button class="btn btn-secondary" onclick="setArmedTimes()">Set Armed Times</button>
+            </div>
+        </section>
+
+        <section>
+            <h3>Set WiFi Credentials</h3>
+            <div class="input-section wifi-input-group">
+                <label for="wifi-ssid">WiFi SSID:</label>
+                <input type="text" id="wifi-ssid" />
+                <label for="wifi-password">WiFi Password:</label>
+                <input type="password" id="wifi-password" />
+                <button class="btn btn-secondary" onclick="setWifiCredentials()">Set WiFi Credentials</button>
+            </div>
+        </section>
+
+        <section>
+            <div class="image-list">
+                <h3>Saved Images</h3>
+                <div id="imagesList">
+                </div>
+            </div>
+        </section>
     </div>
 
     <footer>&copy; 2024 FuzzTrapGamma</footer>
@@ -220,10 +254,10 @@
             cameraImage.style.display = 'block';
             cameraImage.src = '/camera.jpg?t=' + new Date().getTime();
             setInterval(() => {
-               cameraImage.src = '/camera.jpg?t=' + new Date().getTime();
-            }, 1000); // Refresh every 1 second"
+                cameraImage.src = '/camera.jpg?t=' + new Date().getTime();
+            }, 1000); // Refresh every 1 second
         }
-        
+
         function setWifiTimes() {
             let wifiOn = document.getElementById('wifi-on').value;
             let wifiOff = document.getElementById('wifi-off').value;
@@ -246,19 +280,19 @@
 
         function loadImages() {
             fetch('/list-images')
-            .then(response => response.json())
-            .then(data => {
-                const imagesList = document.getElementById('imagesList');
-                imagesList.innerHTML = '';
-                data.forEach(image => {
-                    const link = document.createElement('a');
-                    link.href = `/images/${image}`;
-                    link.innerText = image;
-                    link.target = '_blank';
-                    imagesList.appendChild(link);
-                    imagesList.appendChild(document.createElement('br'));
+                .then(response => response.json())
+                .then(data => {
+                    const imagesList = document.getElementById('imagesList');
+                    imagesList.innerHTML = '';
+                    data.forEach(image => {
+                        const link = document.createElement('a');
+                        link.href = `/images/${image}`;
+                        link.innerText = image;
+                        link.target = '_blank';
+                        imagesList.appendChild(link);
+                        imagesList.appendChild(document.createElement('br'));
+                    });
                 });
-            });
         }
 
         function setWifiCredentials() {
@@ -269,24 +303,19 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ ssid: ssid, password: password })
             })
-            .then(response => response.text())
-            .then(data => {
-                // Show success message in alert"
-                alert(data);
-
-                // Optionally clear the input fields"
-                document.getElementById('wifi-ssid').value = '';
-                document.getElementById('wifi-password').value = '';
-
-                // Create a message div to inform the user
-                const messageDiv = document.createElement('div');
-                messageDiv.innerHTML = '<p>WiFi credentials updated successfully! Restarting WiFi... Please reconnect to the new network.</p>';
-                document.body.appendChild(messageDiv);  // Display message on the webpage
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                alert('Failed to set WiFi credentials. Please try again.');
-            });
+                .then(response => response.text())
+                .then(data => {
+                    alert(data);
+                    document.getElementById('wifi-ssid').value = '';
+                    document.getElementById('wifi-password').value = '';
+                    const messageDiv = document.createElement('div');
+                    messageDiv.innerHTML = '<p>WiFi credentials updated successfully! Restarting WiFi... Please reconnect to the new network.</p>';
+                    document.body.appendChild(messageDiv);
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('Failed to set WiFi credentials. Please try again.');
+                });
         }
 
         loadImages();
