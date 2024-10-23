@@ -82,6 +82,7 @@
             border-radius: 5px;
             cursor: pointer;
             transition: background-color 0.3s;
+            display: inline-block;
         }
 
         .btn:hover {
@@ -152,6 +153,11 @@
             align-items: center;
         }
 
+        .wifi-button-group {
+            display: flex;
+            justify-content: center;
+        }
+
         @media (max-width: 600px) {
             h1 {
                 font-size: 2rem;
@@ -201,6 +207,7 @@
     <div class="container">
         <section>
             <h2>Live Camera Feed</h2>
+            <p>Click the button below to view the live feed from the connected camera.</p>
             <img src="/camera.jpg" alt="Camera Image" id="cameraImage" style="display: none;">
             <div class="buttons">
                 <button class="btn" onclick="showLiveCamera()">Show Live Camera Feed</button>
@@ -209,33 +216,42 @@
 
         <section>
             <h3>WiFi On/Off Times</h3>
+            <p>Set the times to automatically turn the WiFi on and off. Make sure the times are set in 24-hour format.</p>
             <div class="input-section wifi-input-group">
                 <label for="wifi-on">WiFi On:</label>
                 <input type="time" id="wifi-on" />
                 <label for="wifi-off">WiFi Off:</label>
                 <input type="time" id="wifi-off" />
+            </div>
+            <div class="wifi-button-group">
                 <button class="btn btn-secondary" onclick="setWifiTimes()">Set WiFi Times</button>
             </div>
         </section>
 
         <section>
             <h3>Armed On/Off Times</h3>
+            <p>Set the times to arm or disarm the system. This controls when the system is actively monitoring.</p>
             <div class="input-section wifi-input-group">
                 <label for="armed-on">Armed On:</label>
                 <input type="time" id="armed-on" />
                 <label for="armed-off">Armed Off:</label>
                 <input type="time" id="armed-off" />
+            </div>
+            <div class="wifi-button-group">
                 <button class="btn btn-secondary" onclick="setArmedTimes()">Set Armed Times</button>
             </div>
         </section>
 
         <section>
             <h3>Set WiFi Credentials</h3>
+            <p>Enter the WiFi network name (SSID) and password to update the connection settings. The system will restart to apply changes.</p>
             <div class="input-section wifi-input-group">
                 <label for="wifi-ssid">WiFi SSID:</label>
                 <input type="text" id="wifi-ssid" />
                 <label for="wifi-password">WiFi Password:</label>
                 <input type="password" id="wifi-password" />
+            </div>
+            <div class="wifi-button-group">
                 <button class="btn btn-secondary" onclick="setWifiCredentials()">Set WiFi Credentials</button>
             </div>
         </section>
@@ -243,6 +259,7 @@
         <section>
             <div class="image-list">
                 <h3>Saved Images</h3>
+                <p>Browse through the images captured by the system below.</p>
                 <div id="imagesList">
                 </div>
             </div>
