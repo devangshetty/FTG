@@ -34,6 +34,27 @@
 };
 
 
+dma1: dma@40020000 {
+    compatible = "st,stm32-dma-v2";
+    status = "okay";
+};
+
+
+dma2: dma@40020400 {
+    compatible = "st,stm32-dma-v2";
+    status = "okay";
+};
+
+
+spi1 {
+    compatible = "st,stm32-spi";
+    dmas = <&dma2 3 4 ( STM32_DMA_MODE_NORMAL | STM32_DMA_PERIPH_TO_MEMORY | STM32_DMA_PERIPH_NO_INC | STM32_DMA_MEM_INC | STM32_DMA_PERIPH_8BITS | STM32_DMA_PRIORITY_HIGH ) >,
+           <&dma2 4 4 ( STM32_DMA_MODE_NORMAL | STM32_DMA_MEMORY_TO_PERIPH | STM32_DMA_PERIPH_NO_INC | STM32_DMA_MEM_INC | STM32_DMA_PERIPH_8BITS | STM32_DMA_PRIORITY_HIGH ) >;
+   dma-names = "rx", "tx";
+}
+
+
+
 /*
 DMA:
     DMA1:
@@ -58,19 +79,7 @@ dma1: dma-controller@40020000 {
     status = "okay";
 };
 
-dma2: dma-controller@40020400 {
-    compatible = "st,stm32-dma-v2";
-    dma-requests = <7>;
-    status = "okay";
-};
 
-
-spi1 {
-    compatible = "st,stm32-spi";
-    dmas = <&dma2 3 4 ( STM32_DMA_MODE_NORMAL | STM32_DMA_PERIPH_TO_MEMORY | STM32_DMA_PERIPH_NO_INC | STM32_DMA_MEM_INC | STM32_DMA_PERIPH_8BITS | STM32_DMA_PRIORITY_HIGH ) >,
-           <&dma2 4 4 ( STM32_DMA_MODE_NORMAL | STM32_DMA_MEMORY_TO_PERIPH | STM32_DMA_PERIPH_NO_INC | STM32_DMA_MEM_INC | STM32_DMA_PERIPH_8BITS | STM32_DMA_PRIORITY_HIGH ) >;
-   dma-names = "rx", "tx";
-}
 
 
 i2c1 {
