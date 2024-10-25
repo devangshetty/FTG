@@ -33,12 +33,4 @@ typedef struct _protocol_packet {
   uint32_t year;
 } protocol_packet_t;
 
-
-/**
- * Send a message across the bridge and get a response
- */
-int protocol_send_msg(protocol_msg_t msg, struct tm *payload, 
-                      protocol_msg_t response, struct tm *response_payload);
-
-
 #endif
