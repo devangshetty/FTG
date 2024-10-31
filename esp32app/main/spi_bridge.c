@@ -5,10 +5,13 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include <esp_log.h>
+#include "string.h"
 
 #include "spi_bridge.h"
 #include "rtc.h"
 #include "camera.h"
+#include "wifi.h"
+#include "webserver.h"
 
 #include <sys/time.h>
 
@@ -35,11 +38,13 @@ static int spi_bridge_send_packet_immediate(protocol_packet_t *packet) {
         heap_caps_malloc(sizeof(spi_bridge_msg_t), MALLOC_CAP_DMA);
     if (msg == NULL) return -1;
 
-    memcpy(msg->packet, packet, sizeof(protocol_packet_t));
+    memcpy(&(msg->packet), packet, sizeof(protocol_packet_t));
     msg->id = 0;
-    msg->cb = NULL;
+    msg->callback = NULL;
 
-    xQueueSendToFront(spi_bridge_queue, &msg, NULL);
+    xQueueSendToFront(spi_bridge_queue, &msg, 0);
+
+    return 0;
 }
 
 
@@ -50,7 +55,7 @@ int spi_bridge_send_msg(uint32_t cmd, struct tm *payload,
 
 
     /* This memory is freed in the main task */
-    spi_bridge_msg_t *msg = heaps_caps_malloc(sizeof(spi_bridge_msg_t), MALLOC_CAP_DMA);
+    spi_bridge_msg_t *msg = heap_caps_malloc(sizeof(spi_bridge_msg_t), MALLOC_CAP_DMA);
     if (msg == NULL) return -1;
 
     msg->packet.command = cmd;
@@ -65,7 +70,7 @@ int spi_bridge_send_msg(uint32_t cmd, struct tm *payload,
     msg->id = id;
     msg->callback = cb;
 
-    xQueueSend(spi_bridge_queue, &msg, NULL);
+    xQueueSend(spi_bridge_queue, &msg, 0);
 
     return 0;
 }
@@ -106,15 +111,13 @@ static int process_result(protocol_packet_t *received_packet, protocol_packet_t 
         case SET_ARM_OFF_TIME:
         case SET_WIFI_ON_TIME:
         case SET_WIFI_OFF_TIME:
-          struct tm time = {
-            .tm_sec = received_packet->sec,
-            .tm_min = received_packet->min,
-            .tm_hour = received_packet->hour,
-            .tm_mday = received_packet->day,
-            .tm_mon = received_packet->month,
-            .tm_year = received_packet->year
-        };
-        break;
+            time.tm_sec = received_packet->sec;
+            time.tm_min = received_packet->min;
+            time.tm_hour = received_packet->hour;
+            time.tm_mday = received_packet->day;
+            time.tm_mon = received_packet->month;
+            time.tm_year = received_packet->year;
+            break;
     }
 
     switch(received_packet->command) {
@@ -140,6 +143,7 @@ static int process_result(protocol_packet_t *received_packet, protocol_packet_t 
 
         case GET_ARM_OFF_TIME:
             ret = rtc_get_armed_times(NULL, &time);
+            break;
 
         case SET_WIFI_ON_TIME:
             ret = rtc_set_wifi_on_time(&time);
@@ -229,7 +233,7 @@ static void spi_bridge_task(void *args) {
     int ret;
 
     spi_bridge_msg_t empty;
-    memset(empty, 0, sizeof(spi_bridge_msg_t));
+    memset(&empty, 0, sizeof(spi_bridge_msg_t));
     empty.packet.command = NONE;
 
     spi_slave_transaction_t t;
@@ -239,24 +243,24 @@ static void spi_bridge_task(void *args) {
                 /* If there is a packet in the process queue,
                  * queue it for transmission */
 
-                ESP_LOGI(TAG, , "Sending pending SPI message");
+                ESP_LOGI(TAG, "Sending pending SPI message");
 
                 setup_transaction(&t, msg);
 
                 /* signal host through the handshake */
-                gpio_set_level(GPIO_HANDSHAKE, 1);
+                gpio_set_level(SPI_BRIDGE_HANDSHAKE, 1);
         } else {
                 /* If there isn't a message to queue, queue an empty packet */
                 setup_transaction(&t, &empty);
         }
 
-        ret = spi_slave_queue_trans(HSPI_HOST, &t, portMAX_DELAY);
+        ret = spi_slave_queue_trans(SPI2_HOST, &t, portMAX_DELAY);
 
         /* block, waiting for the host to make a transmission */
         spi_slave_transaction_t *received_trans;
         // need to set this up?
 
-        ret = spi_slave_get_trans_result(HSPI, &received_trans, portMAX_DELAY);
+        ret = spi_slave_get_trans_result(SPI2_HOST, &received_trans, portMAX_DELAY);
 
         /* got a packet, from the host */
         gpio_set_level(SPI_BRIDGE_HANDSHAKE, 0);
@@ -278,7 +282,7 @@ static void spi_bridge_task(void *args) {
 
                 spi_bridge_msg_t *cb_msg =
                     (spi_bridge_msg_t *)received_trans->user;
-                *(cb_msg->callback)(cb_msg->id, r);
+                cb_msg->callback(cb_msg->id, r);
         } else if (ret == 2) {
                 /*there is a response packet to send back */
                 spi_bridge_send_packet_immediate(&reply);
@@ -316,10 +320,10 @@ int spi_bridge_init() {
     };
 
 
-    ret = spi_slave_initialize(HSPI_HOST, &buscfg, &slvcfg, SPI_DMA_CH_AUTO);
+    int ret = spi_slave_initialize(SPI2_HOST, &buscfg, &slvcfg, SPI_DMA_CH_AUTO);
     assert(ret == ESP_OK);
 
-    ESP_LOGI(TAG, "Configuring GPIO %" PRIu32 " for SPI handshake");
+    ESP_LOGI(TAG, "Configuring GPIO %i for SPI handshake", SPI_BRIDGE_HANDSHAKE);
 
     gpio_config_t io_conf = {
         .intr_type = GPIO_INTR_DISABLE,
@@ -340,7 +344,7 @@ int spi_bridge_init() {
 
     /* allocate the rx buffer */
     spi_bridge_rx_buffer =
-        heaps_caps_malloc(sizeof(protocol_packet_t), MALLOC_CAP_DMA);
+        heap_caps_malloc(sizeof(protocol_packet_t), MALLOC_CAP_DMA);
     if (spi_bridge_rx_buffer == NULL) {
         ESP_LOGE(TAG, "Could not allocate rx buffer");
         return -1;
