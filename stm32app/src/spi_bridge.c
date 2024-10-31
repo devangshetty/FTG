@@ -320,7 +320,9 @@ static void spi_bridge_handshake_handler(const struct device *dev,
 
 
     /* just queue up an empty message if the queue is empty */
-
+    if (k_queue_is_empty(&spi_bridge_queue) ){
+        spi_bridge_send_msg(FUZZ_NONE, NULL, 0, NULL);
+    }
 }
 
 
