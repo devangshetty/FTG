@@ -71,7 +71,7 @@ int setup_pir( void (* callback_function)(void) ) {
     printk("Set up PIR at %s pin %d\n", pir_sensor.port->name, pir_sensor.pin);
     
     /* register the user callback */
-    callback = *callback_function;
+    callback = callback_function;
 
     return 0;
 }

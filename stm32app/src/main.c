@@ -28,6 +28,32 @@ static struct k_work distance_get_work;
 static int get_distance_flag = 0;
 static int take_photo_flag = 0;
 
+typedef struct stats {
+    int number_photos;
+    int number_pir_triggers;
+    int number_distance_triggers;
+} stats_t;
+
+static stats_t *global_stats;
+
+
+static void print_stats(stats_t *stats) {
+    printk("# photos: %i, # PIR triggers: %i, # Distance Triggers: %i",
+    stats->number_photos, stats->number_pir_triggers, stats->number_distance_triggers);
+}
+
+static void stats_update_photos(stats_t *stats) {
+    stats->number_photos += 1;
+}
+
+static void stats_update_pir(stats_t *stats) {
+    stats->number_pir_triggers += 1;
+}
+
+static void stats_update_distance(stats_t *stats) {
+    stats->number_distance_triggers += 1;
+}
+
 
 static void distance_fetch_worker(struct k_work *work) {
     printk("fetching distance\n");
@@ -35,18 +61,6 @@ static void distance_fetch_worker(struct k_work *work) {
 
 static void distance_get_worker(struct k_work *work) {
     printk("getting distance\n");
-    // int ret = sensor_channel_get(distance_sensor, SENSOR_CHAN_PROX, &distance_sensor_value);
-    // if (ret != 0) {
-    //     printk("sensor_channel_get SENSOR_CHAN_PROX failed ret %d\n", ret);
-    // }
-    // printk("prox is %d\n", distance_sensor_value.val1);
-
-    // ret = sensor_channel_get(distance_sensor, SENSOR_CHAN_DISTANCE, &distance_sensor_value);
-    // if (ret != 0) {
-    //     printk("sensor_channel_get SENSOR_CHAN_DISTANCE failed ret %d\n", ret);
-    // }
-    // printk("distance is %.3fm\n",
-    //        sensor_value_to_double(&distance_sensor_value));
 }
 
 
@@ -54,12 +68,7 @@ void pir_cb() {
     printk("in PIR callback\n");
 
     get_distance_flag = 1;
-
-
-    // int ret = k_work_submit_to_queue(&app_work_q, &distance_fetch_work);
-    // printk("submit queue: %i\n", ret);
-    // ret = k_work_submit_to_queue(&app_work_q, & distance_get_work);
-    // printk("submit queue: %i\n", ret);
+    stats_update_pir(global_stats);
 
     printk("leaving pir cb\n");
 }
@@ -81,6 +90,7 @@ int setup_distance_sensor(const struct device *dev) {
 void process_distance(double distance_mm) {
     if (distance_mm <= 10000.0) {
         take_photo_flag = 1;
+        stats_update_distance(global_stats);
     }
 }
 
@@ -112,8 +122,14 @@ int main() {
 
     setup_distance_sensor(distance_sensor);
 
-    while (true) {
 
+    // allocate space for the stats
+    // global_stats = malloc(sizeof(stats_t));
+
+
+
+
+    while (true) {
         if (get_distance_flag == 1) {
             ret = sensor_sample_fetch(distance_sensor);
             if (ret != 0) {
@@ -128,7 +144,7 @@ int main() {
             }
 
             double distance = sensor_value_to_double(&distance_sensor_value);
-            printk("distance is %.3fmm\n", distance);
+            printk("distance is %f mm\n", *( (double *) distance_sensor_value.val1));
 
             get_distance_flag = 0;
 
@@ -146,8 +162,12 @@ int main() {
             printk("Signalling ESP32\n");
             gpio_pin_set_dt(&esp_signal, 1);
 
+            stats_update_photos(global_stats);
+
             take_photo_flag = 0;
         }
+
+
 
 
         k_sleep(K_MSEC(500));
