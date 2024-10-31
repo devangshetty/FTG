@@ -1,9 +1,10 @@
 
-#include <esp_loh.h>
+#include "driver/gpio.h"
+#include "driver/spi_slave.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
-#include "driver/spi_slave.h"
+#include <esp_log.h>
 
 #include "spi_bridge.h"
 #include "rtc.h"
@@ -11,7 +12,7 @@
 
 #include <sys/time.h>
 
-static const char *TAG = "SPI_BRIDGE"
+static const char *TAG = "SPI_BRIDGE";
 
 
 #define SPI_BRIDGE_HANDSHAKE    2       /**< Pin to use for handshake */
@@ -29,9 +30,9 @@ static void *spi_bridge_rx_buffer;
 /**
  * Queue a packet at the front of the queue to be sent next
  */
-static int spi_bridge_send_packet_immediate(spi_bridge_packet_t *packet) {
-    spi_bridge_mgt_t *msg =
-        heaps_caps_malloc(sizeof(spi_bridge_msg_t), MALLOC_CAP_DMA);
+static int spi_bridge_send_packet_immediate(protocol_packet_t *packet) {
+    spi_bridge_msg_t *msg =
+        heap_caps_malloc(sizeof(spi_bridge_msg_t), MALLOC_CAP_DMA);
     if (msg == NULL) return -1;
 
     memcpy(msg->packet, packet, sizeof(protocol_packet_t));
@@ -49,7 +50,7 @@ int spi_bridge_send_msg(uint32_t cmd, struct tm *payload,
 
 
     /* This memory is freed in the main task */
-    spi_bridge_mgt_t *msg = heaps_caps_malloc(sizeof(spi_bridge_msg_t), MALLOC_CAP_DMA);
+    spi_bridge_msg_t *msg = heaps_caps_malloc(sizeof(spi_bridge_msg_t), MALLOC_CAP_DMA);
     if (msg == NULL) return -1;
 
     msg->packet.command = cmd;
@@ -78,11 +79,11 @@ int spi_bridge_send_msg(uint32_t cmd, struct tm *payload,
  * contained packet to be sent across the bridge.
  */
 static void setup_transaction(spi_slave_transaction_t *t, spi_bridge_msg_t *msg) {
-    memset(trans, 0, sizeof(trans));
-    t.length = sizeof(protocol_packet_t) * 8;
-    t.user = (void *) msg;          // store a pointer to this message
-    t.tx_buffer = &(msg->packet)    // the packet should be in DMA capable mem
-    t.rx_buffer = spi_bridge_rx_buffer;
+    memset(t, 0, sizeof(spi_slave_transaction_t));
+    t->length = sizeof(protocol_packet_t) * 8;
+    t->user = (void *) msg;          // store a pointer to this message
+    t->tx_buffer = &(msg->packet);   // the packet should be in DMA capable mem
+    t->rx_buffer = spi_bridge_rx_buffer;
 }
 
 
@@ -258,7 +259,7 @@ static void spi_bridge_task(void *args) {
         ret = spi_slave_get_trans_result(HSPI, &received_trans, portMAX_DELAY);
 
         /* got a packet, from the host */
-        gpio_set_level(GPIO_HANDSHAKE, 0);
+        gpio_set_level(SPI_BRIDGE_HANDSHAKE, 0);
 
         /* need to process the response */
         protocol_packet_t reply; /**< The packet to send back */
@@ -297,17 +298,17 @@ int spi_bridge_init() {
 
     /* configure the SPI bus */
     spi_bus_config_t buscfg = {
-        .mosi_io_num = GPIO_MOSI,
-        .miso_io_num = GPIO_MISO,
-        .sclk_io_num = GPIO_SCLK,
+        .mosi_io_num = SPI_BRIDGE_MOSI,
+        .miso_io_num = SPI_BRIDGE_MISO,
+        .sclk_io_num = SPI_BRIDGE_SCLK,
         .quadwp_io_num = -1,
         .quadhd_io_num = -1,
-    }
+    };
 
     /* configure the SPI slave interface */
     spi_slave_interface_config_t slvcfg = {
         .mode = 3,
-        .spics_io_num = GPIO_CS,
+        .spics_io_num = SPI_BRIDGE_CS,
         .queue_size = 3,
         .flags = 0,
         .post_setup_cb = NULL,
@@ -323,23 +324,23 @@ int spi_bridge_init() {
     gpio_config_t io_conf = {
         .intr_type = GPIO_INTR_DISABLE,
         .mode = GPIO_MODE_OUTPUT,
-        .pin_bit_mask = BIT64(GPIO_HANDSHAKE),
+        .pin_bit_mask = BIT64(SPI_BRIDGE_HANDSHAKE),
     };
 
     gpio_config(&io_conf);
 
     /* Enable pull-ups on SPI lines so we don't detect rogue pulses when no
      * master is connected. */
-    gpio_set_pull_mode(GPIO_MOSI, GPIO_PULLUP_ONLY);
-    gpio_set_pull_mode(GPIO_SCLK, GPIO_PULLUP_ONLY);
-    gpio_set_pull_mode(GPIO_CS, GPIO_PULLUP_ONLY);
+    gpio_set_pull_mode(SPI_BRIDGE_MOSI, GPIO_PULLUP_ONLY);
+    gpio_set_pull_mode(SPI_BRIDGE_SCLK, GPIO_PULLUP_ONLY);
+    gpio_set_pull_mode(SPI_BRIDGE_CS, GPIO_PULLUP_ONLY);
 
     /* create a queue to hold the pending messages */
     spi_bridge_queue = xQueueCreate(10, sizeof(spi_bridge_msg_t *));
 
     /* allocate the rx buffer */
     spi_bridge_rx_buffer =
-        heaps_caps_malloc(sizeof(protocol_packet_t, MALLOC_CAP_DMA);
+        heaps_caps_malloc(sizeof(protocol_packet_t), MALLOC_CAP_DMA);
     if (spi_bridge_rx_buffer == NULL) {
         ESP_LOGE(TAG, "Could not allocate rx buffer");
         return -1;

@@ -14,7 +14,7 @@ static const char *TAG = "webserver";
 httpd_handle_t server = NULL;
 
 /* HTML code to be served */
-"<style>"
+static char index_html[] = "<style>"
 "        body {"
 "            font-family: 'Arial', sans-serif;"
 "            background-color: #f0f0f0;"
