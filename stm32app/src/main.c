@@ -31,10 +31,6 @@ static int take_photo_flag = 0;
 
 static void distance_fetch_worker(struct k_work *work) {
     printk("fetching distance\n");
-    // int ret = sensor_sample_fetch(distance_sensor);
-    // if (ret != 0) {
-    //     printk("sensor_sample_fetch failed ret %d\n", ret);
-    // }
 }
 
 static void distance_get_worker(struct k_work *work) {
@@ -100,13 +96,6 @@ static const struct gpio_dt_spec esp_signal =
 
 int main() {
 
-    /* Set up the app queue */
-    // k_work_queue_init(&app_work_q);
-
-    // k_work_queue_start(&app_work_q, app_queue_stack_area,
-    //                    K_THREAD_STACK_SIZEOF(app_queue_stack_area),
-    //                    CONFIG_SYSTEM_WORKQUEUE_PRIORITY, NULL);
-
     if (!gpio_is_ready_dt(&esp_signal)) {
         printk("Couldn't Setup ESP Signal");
     }
@@ -130,14 +119,6 @@ int main() {
             if (ret != 0) {
                 printk("sensor_sample_fetch failed ret %d\n", ret);
             }
-
-            // ret = sensor_channel_get(distance_sensor, SENSOR_CHAN_PROX,
-            //     &distance_sensor_value);
-            
-            // if (ret != 0) {
-            //     printk("sensor_channel_get SENSOR_CHAN_PROX failed ret %d\n",ret);
-            // }
-            // printk("prox is %d\n", distance_sensor_value.val1);
 
             ret = sensor_channel_get(distance_sensor, SENSOR_CHAN_DISTANCE,
                 &distance_sensor_value);
@@ -170,107 +151,6 @@ int main() {
 
 
         k_sleep(K_MSEC(500));
-
-
     }
 }
-
-
-// #define DEFAULT_PASSWORD "fuzztrap"
-// #define MAX_PASSWORD_ATTEMPTS   3
-
-
-
-
-
-// static int check_passwd(char *passwd) {
-//     return strncmp(passwd, DEFAULT_PASSWORD, 64);
-// }
-
-
-// static void ready_login(const struct shell *sh) {
-//     shell_set_root_cmd("login");
-//     shell_obscure_set(sh, true);
-//     shell_prompt_change(sh, "login: ");
-//     shell_print(sh, "\n");
-// }
-
-// static void ready_regular_commands(const struct shell *sh) {
-//     z_shell_history_purge(sh->history);
-//     shell_obscure_set(sh, false);
-//     shell_set_root_cmd(NULL);
-//     shell_prompt_change(sh, "uart:~$ ");
-// }
-
-
-
-// static int cmd_login(const struct shell *sh, size_t argc, char **argv) {
-//     static uint32_t attempts;
-
-//     if (check_passwd(argv[1]) != 0) {
-//         shell_error(sh, "Incorrect password!");
-//         attempts += 1;
-//         if (attempts >= MAX_PASSWORD_ATTEMPTS) {
-//             k_sleep(K_SECONDS(attempts));
-//         }
-//         return -EINVAL;
-//     }
-
-//     /* Otherwise logged in correctly */
-//     ready_regular_commands();
-//     attempts = 0;
-//     return 0;
-// }
-
-
-
-// static int cmd_logout(const struct shell *sh, size_t argc, char **argv) {
-//     ready_login();
-//     return 0;
-// }
-
-
-
-// static int cmd_passwd(const struct shell *sh, size_t argc, char **argv) {
-
-
-// }
-
-
-// static int cmd_wifi_name(const struct shell *sh, size_t argc, char **argv) {
-
-
-// }
-
-
-// static int cmd_wifi_passwd(const struct shell *sh, size_t argc, char **argv) {
-
-
-// }
-
-
-// static int cmd_status(const struct shell *sh, size_t argc, char **argv) {
-
-// }
-
-
-
-// int main(void) {
-
-//     shell_init();
-
-//     const struct device *dev =
-//         DEVICE_DT_GET(DT_CHOSEN(zephyr_shell_uart));
-
-//     if (!device_is_ready(dev) || usb_enable(NULL)) {
-//       return 0;
-//     }
-
-//     uint32_t dtr = 0;
-//     while (dtr == 0) {
-//       uart_line_ctrl_get(dev, UART_LINE_CTRL_DTR, &dtr);
-//       k_sleep(K_MSEC(100));
-//     }
-// }
-
 
