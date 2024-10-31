@@ -7,6 +7,7 @@
 
     aliases {
         esp32-signal = &esp_signal;
+        handshake = &button_99;
     };
 
 
@@ -16,6 +17,14 @@
             gpios = <&gpioa 1 GPIO_ACTIVE_HIGH>;
         };
      };
+
+     buttons {
+        compatible = "gpio-keys";
+        button99: button_99 {
+            gpios = <&gpioa 2 GPIO_ACTIVE_HIGH>;        // assign the pin here
+            label = "Handshake";
+        }
+     }
 };
 
 
@@ -34,23 +43,27 @@
 };
 
 
-dma1: dma@40020000 {
+&dma1: dma@40020000 {
     compatible = "st,stm32-dma-v2";
     status = "okay";
 };
 
 
-dma2: dma@40020400 {
+&dma2: dma@40020400 {
     compatible = "st,stm32-dma-v2";
     status = "okay";
 };
 
 
-spi1 {
+&spi1 {
     compatible = "st,stm32-spi";
+    clock-frequency = 1000000;
+    pinctrl-0 = 
+
     dmas = <&dma2 3 4 ( STM32_DMA_MODE_NORMAL | STM32_DMA_PERIPH_TO_MEMORY | STM32_DMA_PERIPH_NO_INC | STM32_DMA_MEM_INC | STM32_DMA_PERIPH_8BITS | STM32_DMA_PRIORITY_HIGH ) >,
            <&dma2 4 4 ( STM32_DMA_MODE_NORMAL | STM32_DMA_MEMORY_TO_PERIPH | STM32_DMA_PERIPH_NO_INC | STM32_DMA_MEM_INC | STM32_DMA_PERIPH_8BITS | STM32_DMA_PRIORITY_HIGH ) >;
    dma-names = "rx", "tx";
+   status = "okay";
 }
 
 

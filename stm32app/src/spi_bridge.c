@@ -1,4 +1,3 @@
-
 #include <device.h>
 #include <drivers/spi.h>
 #include <zephyr/logging/log.h>
@@ -13,10 +12,7 @@
 LOG_MODULE_REGISTER(spi_bridge);
 
 
-
-
 #define SPI1_NODE   DT_NODELABEL(spi1)
-
 
 static const struct device *spi_dev = device_get_binding(SPI1_NODE);
 
@@ -26,146 +22,73 @@ static struct spi_config spi_cfg {
                SPI_MODE_CPOL | SPI_MODE_CPHA, /* mode 3 */
 };
 
-struct spi_buf bufs[] = {
-    {
-        .buf = (uint8_t *) "hello",
-        .len = 13 /* number of bytes (words) */
-    }
-};
+#define HANKSHAKE_NODE DT_ALIAS(handshake)
 
+#if !DT_NODE_HAS_STATUS(HANDSHAKE_NODE, okay)
+#error                                                                         \
+    "Unsupported configuration: handshake alias must be defined in the device tree"
+#endif
 
-struct spi_buf_set tx = {
-    .buffers = bufs,
-    .count = 1
-};
+static const struct gpio_dt_spec handshake_signal =
+    GPIO_DT_SPEC_GET_OR(HANDSHAKE_NODE, gpios, {0});
 
-spi_write(spi_dev, spi_cfg, &tx);
-
-int spi_transceive(const struct device *dev, const struct spi_config *config,
-                   const struct spi_buf_set *tx_bufs,
-                   const struct spi_buf_set *rx_bufs)
-
-    static const char *TAG = "SPI_BRIDGE"
-
-    extern void my_entry_point(void *, void *, void *);
-
-K_THREAD_STACK_DEFINE(my_stack_area, MY_STACK_SIZE);
-struct k_thread my_thread_data;
-
-k_tid_t my_tid = k_thread_create(
-    &my_thread_data, my_stack_area, K_THREAD_STACK_SIZEOF(my_stack_area),
-    my_entry_point, NULL, NULL, NULL, MY_PRIORITY, 0, K_NO_WAIT);
-
-#define SPI_BRIDGE_HANDSHAKE    2       /**< Pin to use for handshake */
-#define SPI_BRIDGE_MOSI         12      /**< Pin to use for MOSI */
-#define SPI_BRIDGE_MISO         13      /**< Pin to use for MISO */
-#define SPI_BRIDGE_SCLK         15      /**< Pin to use for SCLK */
-#define SPI_BRIDGE_CS           14      /**< Pin to use for CS */
-
-#define MY_STACK_SIZE 500
-#define MY_PRIORITY 5
-
-extern void my_entry_point(void *, void *, void *);
-
-K_THREAD_DEFINE(my_tid, MY_STACK_SIZE, my_entry_point, NULL, NULL, NULL,
-                MY_PRIORITY, 0, 0);
+struct gpio_callback handshake_cb_data;
 
 
 
-
-k_queue_alloc_append(struct k_queue *queue, void *data)
-k_queue_alloc_prepend()
-
-
-void *k_queue_get( struct k_queue *queue, k_timeout_t timeout )
-
-
-
-
-K_FOREVER
-
-static struct k_queue spi_bridge_queue;
-
-k_queue_init(&spi_bridge_queue);
-
-
-
-
-
-
-
-
-#define SPI_BRIDGE_STACK_SIZE   1024
+/* The thread that will run the bridge server */
+struct k_thread spi_bridge_thread;
 K_THREAD_STACK_DEFINE(spi_bridge_stack_area, SPI_BRIDGE_STACK_SIZE);
 
-static struct k_thread spi_bridge_thread;
 
+/* buffers to hold the transmitted and received packets */
+static protocol_packet_t rx_packet;
+static protocol_packet_t tx_packet;
 
-void spi_bridge_task(void *a, void *b, void *c) {
+/* The following complicated buffers are needed for the way Zephyr does SPI */
 
+struct spi_buf rx_bufs[] = {
+    {.buf = &rx_packet, .len = sizeof(protocol_packet_t);
 }
+}
+;
 
+struct spi_buf_set rx_buffer = {
+    .buffers = rx_bufs,
+    .count = 1,
+};
 
+struct spi_buf tx_bufs[] = {
+    {.buf = &tx_packet, .len = sizeof(protocol_packet_t);
+}
+}
+;
 
-K_THREAD_DEFINE(spi_bridge_thread, )
+struct spi_buf_set tx_buffer = {
+    .buffers = tx_bufs,
+    .count = 1,
+};
 
-
-
-// in main
-k_tid_t my_tid = k_thread_create(
-    &my_thread_data, my_stack_area, K_THREAD_STACK_SIZEOF(my_stack_area),
-    my_entry_point, NULL, NULL, NULL, MY_PRIORITY, 0, K_NO_WAIT);
-
-struct k_thread *spi_bridge_thread;
-
-
-
-
-
-/////////
-
-K_THREAD_STACK_DEFINE(thread_a_stack_area, STACKSIZE);
-static struct k_thread thread_a_data;
-
-
-
-
-
-/////////
-
-
-
-
-
-
-
-/** The queue to hold pending messages to send */
-static QueueHandle_t spi_bridge_queue = NULL;
-
-/** global rx_buffer (only 1 transaction at a time) */
-static void *spi_bridge_rx_buffer;
-
-
-
-
-///////////////////////////////
-
-
-
+/* The type of message that can be put on the SPI bridge queue */
+struct queue_msg {
+  void *reserved;
+  spi_bridge_msg_t msg;
+}
 
 
 /**
  * Queue a packet at the front of the queue to be sent next
  */
 static int spi_bridge_send_packet_immediate(spi_bridge_packet_t *packet) {
-    spi_bridge_mgt_t *msg = malloc(sizeof(spi_bridge_msg_t));
-    if (msg == NULL) return -1;
+  spi_bridge_mgt_t *msg = malloc(sizeof(spi_bridge_msg_t));
+  if (msg == NULL)
+    return -1;
 
-    memcpy(msg->packet, packet, sizeof(protocol_packet_t));
-    msg->id = 0;
-    msg->cb = NULL;
+  memcpy(msg->packet, packet, sizeof(protocol_packet_t));
+  msg->id = 0;
+  msg->callback = NULL;
 
-    return k_queue_alloc_prepend(&spi_bridge_queue, msg);
+  return k_queue_alloc_prepend(&spi_bridge_queue, msg);
 }
 
 
@@ -200,6 +123,7 @@ int spi_bridge_send_msg(uint32_t cmd, struct tm *payload,
 /**
  * Process the packet. It takes the packet that was just received and sets the 
  * reply packet.
+ * 
  * @returns 1 if the packet was a response status code and the user callback
  *      should executed. O if the packet was none, and 2 if there is a reply
  *      packet.
@@ -215,15 +139,13 @@ static int process_result(protocol_packet_t *received_packet, protocol_packet_t 
         case SET_ARM_OFF_TIME:
         case SET_WIFI_ON_TIME:
         case SET_WIFI_OFF_TIME:
-          struct tm time = {
-            .tm_sec = received_packet->sec,
-            .tm_min = received_packet->min,
-            .tm_hour = received_packet->hour,
-            .tm_mday = received_packet->day,
-            .tm_mon = received_packet->month,
-            .tm_year = received_packet->year
-        };
-        break;
+            time.tm_sec = received_packet->sec,
+            time.tm_min = received_packet->min,
+            time.tm_hour = received_packet->hour,
+            time.tm_mday = received_packet->day,
+            time.tm_mon = received_packet->month,
+            time.tm_year = received_packet->year
+            break;
     }
 
     switch(received_packet->command) {
@@ -320,46 +242,6 @@ static int process_result(protocol_packet_t *received_packet, protocol_packet_t 
 }
 
 
-struct queue_msg {
-    void *reserved;
-    spi_bridge_msg_t msg;
-}
-
-
-static protocol_packet_t rx_packet;
-static protocol_packet_t tx_packet;
-
-
-
-struct spi_buf rx_bufs[] = {
-    {
-        .buf = &rx_packet,
-        .len = sizeof(protocol_packet_t);
-    }
-};
-
-struct spi_buf_set rx_buffer = {
-    .buffers = rx_bufs,
-    .count = 1,
-};
-
-
-struct spi_buf tx_bufs[] = {
-    {
-        .buf = &tx_packet,
-        .len = sizeof(protocol_packet_t);
-    }
-};
-
-struct spi_buf_set tx_buffer = {
-    .buffers = tx_bufs,
-    .count = 1,
-};
-
-
-
-
-
 /**
  * The SPI bridge server. It runs continuously and handles the passing of
  * messages across the bridge. Messages are queued using the spi_bridge_send_msg
@@ -425,8 +307,23 @@ static void spi_bridge_task(void *args, void *args1, void *args2) {
 }
 
 
-struct k_thread spi_bridge_thread;
-K_THREAD_STACK_DEFINE(spi_bridge_stack_area, SPI_BRIDGE_STACK_SIZE);
+/** 
+ * The interrupt handler that will be called for the SPI Handshaking, when the
+ * slave device sends an output to notify this device that it wants to
+ * communicate.
+ */
+static void spi_bridge_handshake_handler(const struct device *dev,
+                                         struct gpio_callback *cb,
+                                         uint32_t pins) {
+
+    printk("SPI Bridge handshake triggered at %" PRIu32 "\n", k_cycle_get_32());
+
+
+    /* just queue up an empty message if the queue is empty */
+
+}
+
+
 
 int spi_bridge_init() {
 
@@ -435,39 +332,41 @@ int spi_bridge_init() {
     /* Initialise the queue */
     k_queue_init(&spi_bridge_queue);
 
-
-
     /* configure the handshake interrupt */
+    if (!gpio_is_ready_dt(&handshake_signal)) {
+        printk("Error: SPI Bridge Handshake signal\n");
+        return -1;
+    }
 
-    
+    int ret = gpio_pin_configure_dt(&handshake_signal, GPIO_INPUT);
+    if (ret != 0) {
+        printk("Error %d: failed to configure %s pin %d\n", ret,
+               pir_sensor.port->name, pir_sensor.pin);
+        return ret;
+    }
 
+    ret = gpio_pin_interrupt_configure_dt(&handshake_signal, GPIO_INT_EDGE_TO_ACTIVE);
+    if (ret != 0) {
+        printk("Error %d: failed to configure interrupt on %s pin %d\n", ret,
+               pir_sensor.port->name, pir_sensor.pin);
+        return ret;
+    }
+
+    gpio_init_callback(&handshake_cb_data, spi_bridge_handshake_handler,
+                       BIT(handshake_signal.pin));
+    ret = gpio_add_callback(handshake_signal.port, &handshake_cb_data);
+
+    if (ret != 0) {
+        printk("Error adding callback");
+        return ret;
+    }
+
+    printk("Set up Handshake Signal at %s pin %d\n", handshake_signal.port->name, handshake_signal.pin);
 
     /* start the task which acts as a server */
     k_tid_t sb_id = k_thread_create(
         &spi_bridge_thread, spi_bridge_stack_area, K_THREAD_STACK_SIZEOF(spi_bridge_stack_area),
         spi_bridge_task, NULL, NULL, NULL, 7, 0, K_NO_WAIT);
-    
 
-
-    ret = spi_slave_initialize(HSPI_HOST, &buscfg, &slvcfg, SPI_DMA_CH_AUTO);
-    assert(ret == ESP_OK);
-
-    ESP_LOGI(TAG, "Configuring GPIO %" PRIu32 " for SPI handshake");
-
-    gpio_config_t io_conf = {
-        .intr_type = GPIO_INTR_DISABLE,
-        .mode = GPIO_MODE_OUTPUT,
-        .pin_bit_mask = BIT64(GPIO_HANDSHAKE),
-    };
-
-    gpio_config(&io_conf);
-
-    /* Enable pull-ups on SPI lines so we don't detect rogue pulses when no
-     * master is connected. */
-    gpio_set_pull_mode(GPIO_MOSI, GPIO_PULLUP_ONLY);
-    gpio_set_pull_mode(GPIO_SCLK, GPIO_PULLUP_ONLY);
-    gpio_set_pull_mode(GPIO_CS, GPIO_PULLUP_ONLY);
-
-  
     return 0;
 }
