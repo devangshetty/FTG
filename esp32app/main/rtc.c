@@ -3,6 +3,8 @@
 #include "nvs.h"
 #include "nvs_flash.h"
 #include <time.h>
+#include "spi_bridge.h"
+#include "interboard_protocol.h"
 
 static const char *TAG = "RTC";
 
@@ -16,6 +18,8 @@ static void sync_rtc(struct tm *time) {
 int rtc_set_time(struct tm *time) {
     ESP_LOGI(TAG, "Setting RTC time");
     sync_rtc(time);
+
+    spi_bridge_send_msg(SET_TIME, time, 0, NULL);
     return 0;
 }
 
@@ -54,6 +58,9 @@ void retrieve_time_nvs(const char *key, struct tm *time) {
 int rtc_set_wifi_on_time(struct tm *time) {
     ESP_LOGI(TAG, "Setting WiFi ON time");
     store_time_nvs("wifi_on_time", time);
+
+    spi_bridge_send_msg(SET_WIFI_ON_TIME, time, 0, NULL);
+
     return 0;
 }
 
@@ -61,6 +68,9 @@ int rtc_set_wifi_on_time(struct tm *time) {
 int rtc_set_wifi_off_time(struct tm *time) {
     ESP_LOGI(TAG, "Setting WiFi OFF time");
     store_time_nvs("wifi_off_time", time);
+
+    spi_bridge_send_msg(SET_WIFI_OFF_TIME, time, 0, NULL);
+
     return 0;
 }
 
@@ -75,6 +85,9 @@ int rtc_get_wifi_times(struct tm *on_time, struct tm *off_time) {
 int rtc_set_armed_on_time(struct tm *time) {
     ESP_LOGI(TAG, "Setting Armed ON time");
     store_time_nvs("armed_on_time", time);
+
+    spi_bridge_send_msg(SET_ARM_ON_TIME, time, 0, NULL);
+
     return 0;
 }
 
@@ -82,6 +95,9 @@ int rtc_set_armed_on_time(struct tm *time) {
 int rtc_set_armed_off_time(struct tm *time) {
     ESP_LOGI(TAG, "Setting Armed OFF time");
     store_time_nvs("armed_off_time", time);
+
+    spi_bridge_send_msg(SET_ARM_OFF_TIME, time, 0, NULL);
+
     return 0;
 }
 
