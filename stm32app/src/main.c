@@ -34,7 +34,7 @@ typedef struct stats {
     int number_distance_triggers;
 } stats_t;
 
-static stats_t *global_stats;
+static volatile stats_t *global_stats;
 
 
 static void print_stats(stats_t *stats) {
