@@ -1,12 +1,12 @@
-#include <device.h>
-#include <drivers/spi.h>
+#include <zephyr/device.h>
+#include <zephyr/drivers/spi.h>
 #include <zephyr/logging/log.h>
 
 #include "spi_bridge.h"
 #include "rtc.h"
-#include "camera.h"
 
 #include <sys/time.h>
+#include <stdlib.h>
 
 
 LOG_MODULE_REGISTER(spi_bridge);
@@ -14,31 +14,36 @@ LOG_MODULE_REGISTER(spi_bridge);
 
 #define SPI1_NODE   DT_NODELABEL(spi1)
 
-static const struct device *spi_dev = device_get_binding(SPI1_NODE);
+static const struct device *spi_dev = DEVICE_DT_GET(SPI1_NODE);
 
-static struct spi_config spi_cfg {
-  .frequency = 1625000,
+#define SPI_BRIDGE_STACK_SIZE 1024
+K_THREAD_STACK_DEFINE(spi_bridge_stack_area, SPI_BRIDGE_STACK_SIZE);
+
+static struct spi_config spi_cfg = {
+  .frequency = 1625000U,
   .operation = SPI_WORD_SET(8) | SPI_TRANSFER_MSB | SPI_OP_MODE_MASTER |
                SPI_MODE_CPOL | SPI_MODE_CPHA, /* mode 3 */
 };
 
-#define HANKSHAKE_NODE DT_ALIAS(handshake)
+#define HANDSHAKE_NODE  DT_ALIAS(handshake)
+
+static const struct gpio_dt_spec handshake_signal =
+    GPIO_DT_SPEC_GET_OR(HANDSHAKE_NODE, gpios, {0});
+
 
 #if !DT_NODE_HAS_STATUS(HANDSHAKE_NODE, okay)
 #error                                                                         \
     "Unsupported configuration: handshake alias must be defined in the device tree"
 #endif
 
-static const struct gpio_dt_spec handshake_signal =
-    GPIO_DT_SPEC_GET_OR(HANDSHAKE_NODE, gpios, {0});
+
 
 struct gpio_callback handshake_cb_data;
 
-
+static struct k_queue spi_bridge_queue;
 
 /* The thread that will run the bridge server */
 struct k_thread spi_bridge_thread;
-K_THREAD_STACK_DEFINE(spi_bridge_stack_area, SPI_BRIDGE_STACK_SIZE);
 
 
 /* buffers to hold the transmitted and received packets */
@@ -48,10 +53,10 @@ static protocol_packet_t tx_packet;
 /* The following complicated buffers are needed for the way Zephyr does SPI */
 
 struct spi_buf rx_bufs[] = {
-    {.buf = &rx_packet, .len = sizeof(protocol_packet_t);
-}
-}
-;
+    {
+        .buf = &rx_packet, .len = sizeof(protocol_packet_t)
+    }
+};
 
 struct spi_buf_set rx_buffer = {
     .buffers = rx_bufs,
@@ -59,10 +64,10 @@ struct spi_buf_set rx_buffer = {
 };
 
 struct spi_buf tx_bufs[] = {
-    {.buf = &tx_packet, .len = sizeof(protocol_packet_t);
-}
-}
-;
+    {
+        .buf = &tx_packet, .len = sizeof(protocol_packet_t)
+    }
+};
 
 struct spi_buf_set tx_buffer = {
     .buffers = tx_bufs,
@@ -73,18 +78,18 @@ struct spi_buf_set tx_buffer = {
 struct queue_msg {
   void *reserved;
   spi_bridge_msg_t msg;
-}
+};
 
 
 /**
  * Queue a packet at the front of the queue to be sent next
  */
-static int spi_bridge_send_packet_immediate(spi_bridge_packet_t *packet) {
-  spi_bridge_mgt_t *msg = malloc(sizeof(spi_bridge_msg_t));
+static int spi_bridge_send_packet_immediate(protocol_packet_t *packet) {
+  spi_bridge_msg_t *msg = malloc(sizeof(spi_bridge_msg_t));
   if (msg == NULL)
     return -1;
 
-  memcpy(msg->packet, packet, sizeof(protocol_packet_t));
+  memcpy(&(msg->packet), packet, sizeof(protocol_packet_t));
   msg->id = 0;
   msg->callback = NULL;
 
@@ -98,7 +103,7 @@ int spi_bridge_send_msg(uint32_t cmd, struct tm *payload,
                                      void (*cb)(uint32_t id, int result)) {
 
     /* This memory is freed in the main task */
-    spi_bridge_mgt_t *msg = malloc(sizeof(spi_bridge_msg_t));
+    spi_bridge_msg_t *msg = malloc(sizeof(spi_bridge_msg_t));
     if (msg == NULL) return -1;
 
     msg->packet.command = cmd;
@@ -112,7 +117,6 @@ int spi_bridge_send_msg(uint32_t cmd, struct tm *payload,
     }
     msg->id = id;
     msg->callback = cb;
-
 
     return k_queue_alloc_append(&spi_bridge_queue, msg);
 
@@ -139,22 +143,22 @@ static int process_result(protocol_packet_t *received_packet, protocol_packet_t 
         case SET_ARM_OFF_TIME:
         case SET_WIFI_ON_TIME:
         case SET_WIFI_OFF_TIME:
-            time.tm_sec = received_packet->sec,
-            time.tm_min = received_packet->min,
-            time.tm_hour = received_packet->hour,
-            time.tm_mday = received_packet->day,
-            time.tm_mon = received_packet->month,
-            time.tm_year = received_packet->year
+            time.tm_sec = received_packet->sec;
+            time.tm_min = received_packet->min;
+            time.tm_hour = received_packet->hour;
+            time.tm_mday = received_packet->day;
+            time.tm_mon = received_packet->month;
+            time.tm_year = received_packet->year;
             break;
     }
 
     switch(received_packet->command) {
         case SET_TIME:
-            ret = rtc_set_time(&time);
+            ret = rtc_set_time_(&time);
             break;
 
         case GET_TIME:
-            ret = rtc_get_time(&time);
+            ret = rtc_get_time_(&time);
             break;
 
         case SET_ARM_ON_TIME:
@@ -200,12 +204,12 @@ static int process_result(protocol_packet_t *received_packet, protocol_packet_t 
             ret = -1;   /* Not implemented */
             break;
         
-        case NONE:
+        case FUZZ_NONE:
             /* do nothing */
             return 0;
         
-        case OK:
-        case ERROR:
+        case FUZZ_OK:
+        case FUZZ_ERROR:
             return 1;
             break;
         
@@ -217,10 +221,10 @@ static int process_result(protocol_packet_t *received_packet, protocol_packet_t 
     memset(reply_packet, 0, sizeof(protocol_packet_t));
 
     if (ret == 0) {
-        reply_packet->command = OK;
+        reply_packet->command = FUZZ_OK;
     }
     else {
-        reply_packet->command = ERROR;
+        reply_packet->command = FUZZ_ERROR;
     }
 
     /* put the times in the reply_packet packet */
@@ -259,10 +263,10 @@ static void spi_bridge_task(void *args, void *args1, void *args2) {
 
         LOG_INF("Sending pending SPI message");
 
-        msg = qmesg->msg;
+        msg = &(qmesg->msg);
 
         /* copy the packet into the tx biffer */
-        memcpy(tx.buffer.buffers->buf, &(msg->packet));
+        memcpy(tx_buffer.buffers->buf, &(msg->packet), sizeof(protocol_packet_t));
 
         ret = spi_transceive(spi_dev, &spi_cfg, &tx_buffer, &rx_buffer);
         if (ret != 0) {
@@ -273,35 +277,31 @@ static void spi_bridge_task(void *args, void *args1, void *args2) {
         protocol_packet_t reply; /**< The packet to send back */
 
         protocol_packet_t *received =
-            (protocol_packet_t *) rx_buffer.buffers.buf;
-
-        /* need to process the response */
-        protocol_packet_t reply; /**< The packet to send back */
-        protocol_packet_t *received =
-            (protocol_packet_t *)received_trans->rx_buffer;
+            (protocol_packet_t *) rx_buffer.buffers->buf;
 
         ret = process_result(received, &reply);
         if (ret == 1) {
             /* A status packet */
             /* execute the callback */
             int r = 1;
-            if (received->command == OK)
+            if (received->command == FUZZ_OK)
                 r = 0;
             else if (received->command == ERROR)
                 r = -1;
 
-            spi_bridge_msg_t *cb_msg =
-                (spi_bridge_msg_t *) received_trans->user;
-            *(cb_msg->callback)(cb_msg->id, r);
+            if (msg->callback != NULL) {
+                msg->callback(msg->id, r);
+            }
+
         } else if (ret == 2) {
             /*there is a response packet to send back */
             spi_bridge_send_packet_immediate(&reply);
         }
 
         /* free the msg pointer */
-        if (msg != NULL) {
-            free(msg);
-            msg = NULL;
+        if (qmesg != NULL) {
+            free(qmesg);
+            qmesg = NULL;
         }
     }
 }
@@ -341,14 +341,14 @@ int spi_bridge_init() {
     int ret = gpio_pin_configure_dt(&handshake_signal, GPIO_INPUT);
     if (ret != 0) {
         printk("Error %d: failed to configure %s pin %d\n", ret,
-               pir_sensor.port->name, pir_sensor.pin);
+               handshake_signal.port->name, handshake_signal.pin);
         return ret;
     }
 
     ret = gpio_pin_interrupt_configure_dt(&handshake_signal, GPIO_INT_EDGE_TO_ACTIVE);
     if (ret != 0) {
         printk("Error %d: failed to configure interrupt on %s pin %d\n", ret,
-               pir_sensor.port->name, pir_sensor.pin);
+               handshake_signal.port->name, handshake_signal.pin);
         return ret;
     }
 
@@ -364,7 +364,7 @@ int spi_bridge_init() {
     printk("Set up Handshake Signal at %s pin %d\n", handshake_signal.port->name, handshake_signal.pin);
 
     /* start the task which acts as a server */
-    k_tid_t sb_id = k_thread_create(
+    k_thread_create(
         &spi_bridge_thread, spi_bridge_stack_area, K_THREAD_STACK_SIZEOF(spi_bridge_stack_area),
         spi_bridge_task, NULL, NULL, NULL, 7, 0, K_NO_WAIT);
 

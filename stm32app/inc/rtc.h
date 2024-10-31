@@ -11,8 +11,8 @@
  *
  * @returns 0 on success or a negative number on failure
  */
-int rtc_set_time(struct tm *time);
-int rtc_get_time(struct tm *time);
+int rtc_set_time_(struct tm *time);
+int rtc_get_time_(struct tm *time);
 
 /**
  * Set the time the WiFi will turn on. This will sunchronise across
@@ -44,5 +44,9 @@ int rtc_get_armed_times(struct tm *on_time, struct tm *off_time);
  *
  */
 void rtc_print_time(char *out, size_t out_length, const char *format);
+
+
+
+void rtc_init();
 
 #endif

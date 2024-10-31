@@ -8,7 +8,7 @@
  * a None packet is sent. The response code of the executed command is sent
  * back across the bridge in the form of OK or ERROR messages.
  */
-
+#include <sys/time.h>
 #include "interboard_protocol.h"
 
 /**

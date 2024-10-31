@@ -17,9 +17,9 @@ typedef enum protocol_cmd {
   CAPTURE_IMAGE     = 0x64C3C39E,
   TURN_WIFI_ON      = 0x983C3C6E,
   TURN_WIFI_OFF     = 0x68AAAA9E,
-  OK                = 0x94A5A56E,
-  ERROR             = 0x6255559E,
-  NONE              = 0x915A5A6E,
+  FUZZ_OK                = 0x94A5A56E,
+  FUZZ_ERROR             = 0x6255559E,
+  FUZZ_NONE              = 0x915A5A6E,
 } protocol_cmd_t;
 
 
