@@ -20,8 +20,8 @@
 #define FS_MOUNT_POINT_SDCARD   "/sdcard"
 #define FS_INTERNAL_PARTITION   "storage"
 
-#define MAX_FILE_NAME_LEN   24
-#define MAX_FILE_PATH_LEN   36
+#define MAX_FILE_NAME_LEN   60
+#define MAX_FILE_PATH_LEN   64
 
 /**
  * Holds information about a directory entry.

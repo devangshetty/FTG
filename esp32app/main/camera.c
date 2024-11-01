@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "filesystem.h"
+#include "rtc.h"
 
 
 #define CAM_PIN_PWDN -1  // power down is not used
@@ -110,12 +111,16 @@ esp_err_t camera_capture(char *captured_filename, size_t filename_length, size_t
 
 
   // generate the filename here
-  char *filename = "capture.jpg";
+  char filename[100] = "capture.jpg";
+
+  rtc_print_time(filename, 100, "%C%m%d%H%M%S.jpg");
 
   /* Save the picture to disk here */
   //esp_err_t ret = write_file(filename, picture->buf, picture->len);
+
   esp_err_t ret = filesystem_write(filename, picture->buf, picture->len);
   if (ret != ESP_OK) {
+    ESP_LOGE(TAG, "Couldn't write file");
     esp_camera_fb_return(picture);
     return ESP_FAIL;
   }

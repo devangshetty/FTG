@@ -126,25 +126,27 @@ esp_err_t filesystem_mount() {
 
 
 static esp_err_t get_filename_with_mount(const char *base, const char *filename, char *name_buf, size_t buf_length) {
-  char *ptr = stpncpy(name_buf, base, buf_length);
-  if ((ptr - name_buf) >= buf_length-1) {
-    ESP_LOGE(TAG, "Mount Point too long: %s", base);
-    /* The mount point is too long */
-    return ESP_FAIL;
-  }
+  snprintf(name_buf, buf_length, "%s/%s", base, filename);
+  ESP_LOGI(TAG, "%s", name_buf);                 
+  // char *ptr = stpncpy(name_buf, base, buf_length);
+  // if ((ptr - name_buf) >= buf_length-1) {
+  //   ESP_LOGE(TAG, "Mount Point too long: %s", base);
+  //   /* The mount point is too long */
+  //   return ESP_FAIL;
+  // }
 
-  *ptr = '/';
-  ptr += 1;
+  // *ptr = '/';
+  // ptr += 1;
 
-  char *ptr2 = stpncpy(
-      ptr, filename,
-      strnlen(filename, MAX_FILE_PATH_LEN - strnlen(base_path, buf_length)));
-  if ((ptr2 - name_buf) >= MAX_FILE_PATH_LEN) {
-    ESP_LOGE(TAG, "Filename too long: %s", filename);
-    return ESP_FAIL;
-  };
+  // char *ptr2 = stpncpy(
+  //     ptr, filename,
+  //     strnlen(filename, MAX_FILE_PATH_LEN - strnlen(base_path, buf_length)));
+  // if ((ptr2 - name_buf) >= MAX_FILE_PATH_LEN) {
+  //   ESP_LOGE(TAG, "Filename too long: %s", filename);
+  //   return ESP_FAIL;
+  // };
 
-  *ptr2 = '\0'; /* NULL terminate just in case */
+  // *ptr2 = '\0'; /* NULL terminate just in case */
   return ESP_OK;
 }
 
@@ -236,6 +238,7 @@ esp_err_t read_file(const char *filename, uint8_t *data,
 
 
 esp_err_t filesystem_write(const char *filename, const uint8_t *data, size_t length) {
+  ESP_LOGI(TAG, "Writing file %s", filename);
 
   /* See how much space is available on the filesystem */
   uint64_t total_bytes;
@@ -248,60 +251,63 @@ esp_err_t filesystem_write(const char *filename, const uint8_t *data, size_t len
 
   char filepath[MAX_FILE_PATH_LEN];
 
-  while ( free_bytes < length ) {
-    /* There isn't enough space available, time to delete old files */
-    DIR *dir = opendir(base_path);
-    if (dir == NULL) {
-      ESP_LOGE(TAG, "Failed to open directory: %s", base_path);
-      return ESP_FAIL;
-    }
+  // while ( free_bytes < length ) {
 
-    struct dirent *entry;
-    struct stat stat_info;
+  //   ESP_LOGI(TAG, "Freeing Space");
+
+  //   /* There isn't enough space available, time to delete old files */
+  //   DIR *dir = opendir(base_path);
+  //   if (dir == NULL) {
+  //     ESP_LOGE(TAG, "Failed to open directory: %s", base_path);
+  //     return ESP_FAIL;
+  //   }
+
+  //   struct dirent *entry;
+  //   struct stat stat_info;
     
-    char earliest_filepath[MAX_FILE_PATH_LEN];
-    time_t earliest_time = 0;
-    off_t earliest_size = 0;
+  //   char earliest_filepath[MAX_FILE_PATH_LEN];
+  //   time_t earliest_time = 0;
+  //   off_t earliest_size = 0;
 
-    while((entry = readdir(dir)) != NULL) {
-      if (entry->d_type == DT_REG) {
+  //   while((entry = readdir(dir)) != NULL) {
+  //     if (entry->d_type == DT_REG) {
 
-        int sret = snprintf(filepath, MAX_FILE_PATH_LEN, "%s/%s",
-                 base_path, entry->d_name);
-        if (sret >= MAX_FILE_PATH_LEN) {
-          ESP_LOGE(TAG, "Filepath too long: %s", filepath);
-          continue;
-        }
+  //       int sret = snprintf(filepath, MAX_FILE_PATH_LEN, "%s/%s",
+  //                base_path, entry->d_name);
+  //       if (sret >= MAX_FILE_PATH_LEN) {
+  //         ESP_LOGE(TAG, "Filepath too long: %s", filepath);
+  //         continue;
+  //       }
 
-        sret = stat(filepath, &stat_info);
-        if (sret != 0) {
-          ESP_LOGE(TAG, "Could Not stat %s", filepath);
-          return ESP_FAIL;
-        }
+  //       sret = stat(filepath, &stat_info);
+  //       if (sret != 0) {
+  //         ESP_LOGE(TAG, "Could Not stat %s", filepath);
+  //         return ESP_FAIL;
+  //       }
 
-        if (earliest_time == 0 || stat_info.st_ctim.tv_sec < earliest_time) {
-          earliest_time = stat_info.st_ctim.tv_sec;
-          memcpy(earliest_filepath, filepath, MAX_FILE_PATH_LEN);
-          earliest_size = stat_info.st_size;
-        }
-      }
-    }
+  //       if (earliest_time == 0 || stat_info.st_ctim.tv_sec < earliest_time) {
+  //         earliest_time = stat_info.st_ctim.tv_sec;
+  //         memcpy(earliest_filepath, filepath, MAX_FILE_PATH_LEN);
+  //         earliest_size = stat_info.st_size;
+  //       }
+  //     }
+  //   }
     
-    closedir(dir);
+  //   closedir(dir);
 
-    if (earliest_time == 0) {
-      ESP_LOGE(TAG, "Could not find a file to delete");
-      return ESP_FAIL;
-    }
+  //   if (earliest_time == 0) {
+  //     ESP_LOGE(TAG, "Could not find a file to delete");
+  //     return ESP_FAIL;
+  //   }
 
-    int uret = unlink(earliest_filepath);
-    if(uret < 0) {
-      ESP_LOGE(TAG, "Could not delete file: %s", earliest_filepath);
-      return ESP_FAIL;
-    }
+  //   int uret = unlink(earliest_filepath);
+  //   if(uret < 0) {
+  //     ESP_LOGE(TAG, "Could not delete file: %s", earliest_filepath);
+  //     return ESP_FAIL;
+  //   }
 
-    free_bytes += (uint64_t) earliest_size;
-  }
+  //   free_bytes += (uint64_t) earliest_size;
+  // }
 
   /* Ensured there is enough space. Now we can write */
 
@@ -335,8 +341,8 @@ esp_err_t write_file(const char *filename, const uint8_t *data, size_t length) {
 
   ESP_LOGI(TAG, "Opening file: %s", filename);
 
-  char filepath[64];
-  esp_err_t ret = get_filename_with_mount(base_path, filename, filepath, 64);
+  char filepath[200];
+  esp_err_t ret = get_filename_with_mount(base_path, filename, filepath, 200);
   if (ret != ESP_OK) return ret;
 
   ESP_LOGI(TAG, "using filepath: %s", filepath);
@@ -348,10 +354,10 @@ esp_err_t write_file(const char *filename, const uint8_t *data, size_t length) {
 
   size_t bytes_written = fwrite(data, 1, length,  f );
   if (bytes_written != length) {
-    ESP_LOGE(TAG, "Could not write file: %s", filepath);
-    fclose(f);
-    return ESP_FAIL;
-  }
+     ESP_LOGE(TAG, "Could not write file: %s", filepath);
+     fclose(f);
+     return ESP_FAIL;
+   }
 
   fclose(f);
   ESP_LOGI(TAG, "File written: %s", filepath);

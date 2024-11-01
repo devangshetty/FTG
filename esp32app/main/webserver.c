@@ -142,8 +142,14 @@ esp_err_t list_images_handler(httpd_req_t *req) {
 
 /* HTTP GET handler for serving an image */
 esp_err_t serve_image_handler(httpd_req_t *req) {
+
+    ESP_LOGI(TAG, "In image handler");
+
     char filepath[100];
-    snprintf(filepath, sizeof(filepath), "/sdcard/%s", req->uri + 8);  // "/images/filename.jpg"
+    snprintf(filepath, sizeof(filepath), "%s", req->uri + 8);  // "/images/filename.jpg"
+
+    ESP_LOGI(TAG, "serving filepath: %s", filepath);
+
 
     size_t file_size;
     FILE *f = filesystem_open_to_read(filepath, &file_size);
@@ -279,6 +285,7 @@ httpd_uri_t set_wifi_credentials = {
  */
 void webserver_init(void) {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+    config.uri_match_fn = httpd_uri_match_wildcard;
     ESP_LOGI(TAG, "Webserver initialized");
 
     if (httpd_start(&server, &config) == ESP_OK) {
